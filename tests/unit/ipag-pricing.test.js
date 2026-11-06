@@ -11,7 +11,13 @@ test("iPag consulta preço no servidor e recusa valor divergente antes de criar 
   t.mock.method(globalThis, "fetch", async (url, options) => {
     if (String(url).includes("siteverify")) return Response.json({ success: true, action: "payment-link", hostname: "app.test" });
     if (String(url).startsWith("https://flow.test/")) {
-      assert.deepEqual(JSON.parse(options.body), { cursoId: "TREIN-0001", dataCalculo: "2026-10-30" });
+      assert.deepEqual(JSON.parse(options.body), {
+        cursoId: "TREIN-0001",
+        dataCalculo: "2026-10-30",
+        tipoPessoa: "PF",
+        cpf: "test",
+        municipio: "Canoas"
+      });
       if (unavailable) return new Response(null, { status: 503 });
       return Response.json(taxSimulation("TREIN-0001", "2026-10-30"));
     }

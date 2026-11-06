@@ -133,7 +133,12 @@ export async function handlePaymentLinkRequest(request, env, ctx) {
     const businessName = String(body.businessName ?? body.razaoSocial ?? "").trim();
     const taxReceipt = String(body.cpfCnpj ?? body.cpf ?? body.tax_receipt ?? "").trim();
     // shortcut: curso fixo TREIN-0001, substituir pelo curso da turma quando houver esse vínculo.
-    const simulationResponse = await getImpostosResponse("TREIN-0001", env);
+    const simulationOptions = {
+      tipoPessoa: body.tipoPessoa,
+      municipio: String(body.cidadeCobranca || body.cidade || "").trim(),
+      ...(body.tipoPessoa === "PJ" ? { cnpj: taxReceipt } : { cpf: taxReceipt })
+    };
+    const simulationResponse = await getImpostosResponse("TREIN-0001", env, simulationOptions);
     if (!simulationResponse.ok) return simulationResponse;
     const amount = getPaymentAmount(body, await simulationResponse.json());
     if (amount === null) return jsonResponse({ error: "Preço indisponível para este cadastro." }, 422);

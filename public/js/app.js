@@ -703,7 +703,18 @@ async function loadPaymentTaxes() {
   renderButtons();
   try {
     // shortcut: curso fixo TREIN-0001, substituir pelo curso da turma quando houver esse vínculo.
-    const response = await fetch(`/api/impostos?${new URLSearchParams({ cursoId: "TREIN-0001" })}`, { cache: "no-store" });
+    const params = new URLSearchParams({ cursoId: "TREIN-0001" });
+    if (formData.tipoPessoa) params.set("tipoPessoa", formData.tipoPessoa);
+    const doc = String(formData.cpf || "").trim();
+    if (formData.tipoPessoa === "PJ") {
+      if (doc) params.set("cnpj", doc);
+    } else {
+      if (doc) params.set("cpf", doc);
+    }
+    const municipio = String(formData.cidadeCobranca || formData.cidade || "").trim();
+    if (municipio) params.set("municipio", municipio);
+
+    const response = await fetch(`/api/impostos?${params}`, { cache: "no-store" });
     if (!response.ok) {
       const failure = await response.json();
       if (document.getElementById("paymentTaxes") !== container) return;

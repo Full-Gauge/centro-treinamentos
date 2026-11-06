@@ -62,7 +62,7 @@ function New-ParagraphXml {
 }
 
 function New-CodeParagraphXml {
-  param([Parameter(Mandatory = $true)][string]$Text)
+  param([string]$Text = " ")
   return New-ParagraphXml `
     -Runs @((New-RunXml -Text $Text -Size 19 -Font "Consolas" -Color "1F1F1F")) `
     -Before 0 -After 40 -Line 240 -IndentLeft 720 -Shading "F6F8FA"
@@ -197,7 +197,7 @@ function Build-DocumentXml {
       "code" {
         $body.Add((New-ParagraphXml -Runs @((New-RunXml -Text "Codigo" -Size 10 -Font "Consolas" -Color "666666" -Italic:$true)) -Before 80 -After 20 -Line 220))
         foreach ($line in $block.Lines) {
-          $body.Add((New-CodeParagraphXml -Text $line))
+          $body.Add((New-CodeParagraphXml -Text $(if ([string]::IsNullOrEmpty($line)) { " " } else { $line })))
         }
         $body.Add((New-ParagraphXml -Runs @((New-RunXml -Text " " -Size 1)) -Before 0 -After 80 -Line 120))
       }

@@ -5,12 +5,19 @@ export async function handleImpostosRequest(request, env) {
   if (request.method !== "GET") {
     return new Response(null, { status: 405, headers: { Allow: "GET" } });
   }
-  const cursoId = new URL(request.url).searchParams.get("cursoId")?.trim();
+  const url = new URL(request.url);
+  const cursoId = url.searchParams.get("cursoId")?.trim();
   if (!cursoId || cursoId.length > 20) return json({ error: "cursoId deve conter de 1 a 20 caracteres." }, 400);
-  return getImpostosResponse(cursoId, env);
+
+  const tipoPessoa = url.searchParams.get("tipoPessoa")?.trim() || "";
+  const cnpj = url.searchParams.get("cnpj")?.trim() || "";
+  const cpf = url.searchParams.get("cpf")?.trim() || "";
+  const municipio = url.searchParams.get("municipio")?.trim() || "";
+
+  return getImpostosResponse(cursoId, env, { tipoPessoa, cnpj, cpf, municipio });
 }
 
-export async function getImpostosResponse(cursoId, env) {
+export async function getImpostosResponse(cursoId, env, options = {}) {
   const json = (body, status = 200) => Response.json(body, {
     status, headers: { "Cache-Control": "no-store" }
   });
@@ -24,10 +31,23 @@ export async function getImpostosResponse(cursoId, env) {
     const date = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
     const dataCalculo = `${date.year}-${date.month}-${date.day}`;
     const target = new URL(env.url_impostos);
+
+    const body = { cursoId, dataCalculo };
+    if (options.tipoPessoa) body.tipoPessoa = options.tipoPessoa;
+    if (options.tipoPessoa === "PJ" && options.cnpj) {
+      body.cnpj = options.cnpj;
+    } else if (options.tipoPessoa === "PF" && options.cpf) {
+      body.cpf = options.cpf;
+    } else {
+      if (options.cnpj) body.cnpj = options.cnpj;
+      if (options.cpf) body.cpf = options.cpf;
+    }
+    if (options.municipio) body.municipio = options.municipio;
+
     const response = await fetch(target, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-ct-webhook-token": env.POWER_AUTOMATE_WEBHOOK_TOKEN },
-      body: JSON.stringify({ cursoId, dataCalculo }),
+      body: JSON.stringify(body),
       signal: AbortSignal.timeout(15000),
       redirect: "manual"
     });

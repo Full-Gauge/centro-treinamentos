@@ -25,6 +25,44 @@ test("impostos usa turma, data atual de São Paulo e token do webhook somente no
   assert.deepEqual(await response.json(), taxSimulation());
 });
 
+test("impostos envia tipoPessoa, cnpj e municipio para PJ ao upstream", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-11-06T12:00:00Z") });
+  t.mock.method(globalThis, "fetch", async (_url, options) => {
+    assert.deepEqual(JSON.parse(options.body), {
+      cursoId: "TREIN-0001",
+      dataCalculo: "2026-11-06",
+      tipoPessoa: "PJ",
+      cnpj: "88.955.240/0001-05",
+      municipio: "Canoas"
+    });
+    return Response.json(taxSimulation("TREIN-0001", "2026-11-06"));
+  });
+  const pjRequest = new Request(
+    "https://app.test/api/impostos?cursoId=TREIN-0001&tipoPessoa=PJ&cnpj=88.955.240%2F0001-05&municipio=Canoas"
+  );
+  const response = await handleImpostosRequest(pjRequest, env);
+  assert.equal(response.status, 200);
+});
+
+test("impostos envia tipoPessoa, cpf e municipio para PF ao upstream", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-11-06T12:00:00Z") });
+  t.mock.method(globalThis, "fetch", async (_url, options) => {
+    assert.deepEqual(JSON.parse(options.body), {
+      cursoId: "TREIN-0001",
+      dataCalculo: "2026-11-06",
+      tipoPessoa: "PF",
+      cpf: "956.863.230-11",
+      municipio: "Canoas"
+    });
+    return Response.json(taxSimulation("TREIN-0001", "2026-11-06"));
+  });
+  const pfRequest = new Request(
+    "https://app.test/api/impostos?cursoId=TREIN-0001&tipoPessoa=PF&cpf=956.863.230-11&municipio=Canoas"
+  );
+  const response = await handleImpostosRequest(pfRequest, env);
+  assert.equal(response.status, 200);
+});
+
 test("impostos rejeita método, curso ou configuração ausente sem chamar o fluxo", async (t) => {
   t.mock.method(globalThis, "fetch", () => assert.fail("não deve consultar upstream"));
   assert.equal((await handleImpostosRequest(new Request("https://app.test/api/impostos", { method: "POST" }), env)).status, 405);
