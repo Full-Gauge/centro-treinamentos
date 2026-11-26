@@ -12,11 +12,12 @@ import { handleNameValidationFlowRequest } from '../worker/worker-name-validatio
 import { handleCpfModulosValidationFlowRequest } from '../worker/worker-cpf-modulos-validation-flow.js';
 import { handleParceirosRequest } from '../worker/worker-parceiros.js';
 import { handlePaymentLinkRequest } from '../worker/worker-ipag.js';
-import { handleIpagPaymentConfirmed } from '../worker/worker-ipag-payment-confirmed.js';
+import { handleIpagPaymentConfirmed, handleSimulatePaymentRequest } from '../worker/worker-ipag-payment-confirmed.js';
 import { handleIpagPaymentStatusRequest } from '../worker/worker-ipag-payment-status.js';
 import { handleAdminOrdersRequest } from '../worker/worker-admin.js';
 import { publicTurnstileConfig } from '../worker/worker-turnstile.js';
 import { handleImpostosRequest } from '../worker/worker-impostos.js';
+import { handlePrefillLinkCreateRequest, handlePrefillReadRequest } from '../worker/worker-prefill.js';
 
 function serveStaticAsset(request, env) {
   return env.ASSETS.fetch(request).then((response) => {
@@ -131,6 +132,18 @@ export default {
     // 6.8 Consulta do estado da reserva/pagamento iPag
     if (url.pathname.replace(/\/$/, "") === "/api/payment-status") {
       return handleIpagPaymentStatusRequest(request, env, ctx);
+    }
+
+    if (url.pathname.replace(/\/$/, "") === "/api/dev/simulate-payment") {
+      return handleSimulatePaymentRequest(request, env, ctx);
+    }
+
+    if (url.pathname.replace(/\/$/, "") === "/api/prefill-link") {
+      return handlePrefillLinkCreateRequest(request, env);
+    }
+
+    if (url.pathname.replace(/\/$/, "") === "/api/prefill") {
+      return handlePrefillReadRequest(request, env);
     }
 
     if (url.pathname.replace(/\/$/, "") === "/api/admin/orders") {

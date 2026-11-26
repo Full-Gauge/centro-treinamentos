@@ -38,7 +38,8 @@ export async function verifyTurnstileToken(request, token, env, expectedAction) 
 
 export function publicTurnstileConfig(env) {
   return new Response(JSON.stringify({
-    turnstileSiteKey: env.TURNSTILE_SITE_KEY || ""
+    turnstileSiteKey: env.TURNSTILE_SITE_KEY || "",
+    paymentSimulationEnabled: env.ENABLE_PAYMENT_SIMULATION === "true"
   }), {
     status: 200,
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }

@@ -1347,6 +1347,18 @@ body[data-theme="dark"] .status-message.error {
   min-width: 300px;
 }
 
+.phone-ddi-row {
+  display: grid;
+  grid-template-columns: minmax(105px, 128px) 1fr;
+  gap: 0.45rem;
+  align-items: stretch;
+}
+
+.phone-ddi-select {
+  width: 100%;
+  min-width: 0;
+}
+
 .turma-availability-panel {
   min-height: 2.9rem;
   display: flex;

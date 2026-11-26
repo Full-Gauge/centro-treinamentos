@@ -122,23 +122,23 @@ test("assets de texto declaram UTF-8 e preservam acentos e símbolos", async ({ 
 
 test.describe("fluxo de pagamento", () => {
   for (const [status, response] of [[503, { error: "Falha" }], [403, { error: "Falha" }], [200, { success: true, link: "" }]]) {
-    test(`falha de pagamento HTTP ${status} mantém cadastro e fecha janela vazia`, async ({ page }) => {
+    test(`falha de pagamento HTTP ${status} mantém cadastro e não abre janela`, async ({ page }) => {
       await mockApis(page);
       await page.route("**/api/payment-link", (route) => route.fulfill({ status, json: response }));
       await page.goto("/");
       await selectRegistrationType(page, "Pessoa Física");
       await fillCommonRegistration(page);
       await completeCourseAndTerms(page);
+      let popups = 0;
+      page.on("popup", () => popups++);
       await page.getByRole("radio", { name: "Cartão de crédito" }).check();
-      const popupPromise = page.waitForEvent("popup");
-      await page.getByRole("button", { name: "Ir para o iPag" }).click();
-      const popup = await popupPromise;
+      await page.getByRole("button", { name: "Avançar" }).click();
       await expect(page.locator("#statusMessage")).toHaveClass(/error/);
       await expect(page.locator("#statusMessage")).toContainText(`HTTP ${status}`);
       await expect(page.locator("#statusMessage")).not.toContainText("Pagamento necessário");
-      await expect.poll(() => popup.isClosed()).toBe(true);
+      expect(popups).toBe(0);
       await expect(page.locator("#wizardContent")).toBeVisible();
-      await expect(page.getByRole("button", { name: "Ir para o iPag" })).toBeEnabled();
+      await expect(page.getByRole("button", { name: "Avançar" })).toBeEnabled();
     });
   }
 
@@ -264,6 +264,7 @@ test.describe("fluxo de pagamento", () => {
         });
       }
       expect(registrationPayload.formaPagamento).toBeUndefined();
+      expect(registrationPayload.listaEspera).toBeUndefined();
       expect(paymentRequests).toBe(0);
       expect(popups).toBe(0);
     });
@@ -337,6 +338,10 @@ test.describe("fluxo de pagamento", () => {
 
     await page.goto("/");
     await selectRegistrationType(page, "Pessoa Física");
+
+    await page.getByLabel("CEP *").fill("92010000");
+    await expect(page.getByLabel("País *")).toHaveValue("BR");
+
     await fillCommonRegistration(page);
   await completeCourseAndTerms(page);
 
@@ -349,20 +354,11 @@ test.describe("fluxo de pagamento", () => {
     await expect(taxes.getByRole("rowheader", { name: "Retenções", exact: true })).toBeVisible();
     await expect(page.locator(".payment-step-total")).toContainText("1.200,00");
     await page.getByRole("radio", { name: "Pix" }).check();
-    // Simula a suspensão de frames da aba original ao abrir o checkout.
-    await page.evaluate(() => {
-      window.requestAnimationFrame = () => 0;
-      const open = window.open.bind(window);
-      // Após o clique, o navegador pode bloquear uma segunda chamada a window.open.
-      window.open = (url, ...args) => url === "about:blank" ? open(url, ...args) : null;
-    });
-    const paymentPopupPromise = page.waitForEvent("popup");
-    await page.getByRole("button", { name: "Ir para o iPag" }).click();
-    const paymentPopup = await paymentPopupPromise;
-    await expect.poll(() => paymentPopup.url()).toBe("https://sandbox.ipag.com.br/link/playwright");
-    await expect(paymentPopup.getByRole("heading", { name: "Checkout iPag" })).toBeVisible();
-    await paymentPopup.close();
+    let popups = 0;
+    page.on("popup", () => popups++);
+    await page.getByRole("button", { name: "Avançar" }).click();
     await expect(page.getByRole("heading", { name: "Aguardando pagamento" })).toBeVisible();
+    expect(popups).toBe(0);
     await expect(page.locator(".payment-awaiting-loader-wrap")).toBeVisible();
     await expect(page.locator(".payment-awaiting-link")).toHaveAttribute("href", "https://sandbox.ipag.com.br/link/playwright");
     await expect(page.locator("#wizardContent")).toBeHidden();
@@ -409,12 +405,9 @@ test.describe("fluxo de pagamento", () => {
     const taxes = page.getByRole("table", { name: /Impostos do curso/ });
     await expect(taxes.getByRole("columnheader")).toHaveCount(2);
     await expect(taxes.getByRole("columnheader", { name: "Pessoa Jurídica (Canoas)", exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Ir para o iPag" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Avançar" })).toBeVisible();
     await page.getByRole("radio", { name: "Pix" }).check();
-    const paymentPopupPromise = page.waitForEvent("popup");
-    await page.getByRole("button", { name: "Ir para o iPag" }).click();
-    const paymentPopup = await paymentPopupPromise;
-    await paymentPopup.close();
+    await page.getByRole("button", { name: "Avançar" }).click();
     await expect(page.locator("#statusMessage .payment-awaiting-legal-entity-notice")).toHaveText("Os tokens dos participantes serão liberados após a confirmação do pagamento.");
     await expect(page.getByRole("heading", { name: "Aguardando pagamento" })).toBeVisible();
     await expect(page.locator(".payment-awaiting-link")).toHaveAttribute("href", "https://pay.test/link");
@@ -432,33 +425,316 @@ test.describe("fluxo de pagamento", () => {
     await expect(page.locator("#statusMessage")).not.toContainText("Atenção:");
   });
 
-  test("Pessoa Jurídica pode se identificar como estrangeira sem CNPJ", async ({ page }) => {
+  test("Pessoa Jurídica identificada como estrangeira exibe NIF e Zip Code opcional", async ({ page }) => {
     await mockApis(page);
     await page.goto("/");
     await selectRegistrationType(page, "Pessoa Jurídica");
 
     await page.getByLabel("Estrangeiro").check();
-    await expect(page.getByLabel("CNPJ")).toBeDisabled();
-    await expect(page.getByLabel("CNPJ")).not.toHaveAttribute("required");
-    await expect(page.locator("#cepCobranca")).toHaveCount(0);
+    await expect(page.getByLabel("NIF *")).toBeVisible();
+    await expect(page.getByLabel("NIF *")).toBeEnabled();
+    await expect(page.getByLabel("NIF *")).toHaveAttribute("required", "");
+    await page.getByLabel("NIF *").fill("ABC123456XYZ");
+    await expect(page.getByLabel("NIF *")).toHaveValue("ABC123456XYZ");
+
+    await expect(page.getByLabel("Zip Code")).toBeVisible();
+    await expect(page.locator("#cepCobranca")).not.toHaveAttribute("required");
+    await page.locator("#cepCobranca").fill("90210-USA");
+    await expect(page.locator("#cepCobranca")).toHaveValue("90210-USA");
+
     await expect(page.locator("#cidadeCobranca")).toHaveAttribute("required", "");
     await expect(page.locator("#estadoCobranca")).toHaveCount(0);
     await expect(page.locator("#paisCobranca")).toHaveAttribute("required", "");
     await expect(page.locator("#enderecoCobranca")).not.toHaveAttribute("required");
     await expect(page.locator("#numeroEnderecoCobranca")).not.toHaveAttribute("required");
     await expect(page.locator("#bairroCobranca")).not.toHaveAttribute("required");
+
+    const expectedOrder = [
+      "paisCobranca",
+      "cepCobranca",
+      "cidadeCobranca",
+      "bairroCobranca",
+      "enderecoCobranca",
+      "numeroEnderecoCobranca",
+      "complementoCobranca"
+    ];
+    const readOrder = () => page.locator("#formFields input, #formFields select").evaluateAll((els) =>
+      els.map((el) => el.id).filter((id) => [
+        "paisCobranca", "cepCobranca", "cidadeCobranca", "bairroCobranca",
+        "enderecoCobranca", "numeroEnderecoCobranca", "complementoCobranca"
+      ].includes(id))
+    );
+    expect(await readOrder()).toEqual(expectedOrder);
+
+    await page.locator('.lang-btn[data-lang="en"]').click();
+    expect(await readOrder()).toEqual(expectedOrder);
   });
 
-  test("Pessoa Física estrangeira informa bairro em texto livre", async ({ page }) => {
+  test("Pessoa Jurídica aceita e valida CNPJ alfanumérico com máscara", async ({ page }) => {
     await mockApis(page);
     await page.goto("/");
-    await selectRegistrationType(page, "Pessoa Física");
+    await selectRegistrationType(page, "Pessoa Jurídica");
 
-    await page.getByLabel("Nome Completo *").fill("Pessoa Estrangeira");
+    const cnpjInput = page.getByLabel("CNPJ *");
+    await cnpjInput.fill("12abc34501de00");
+    await expect(cnpjInput).toHaveValue("12.ABC.345/01DE-00");
+
+    await page.getByRole("button", { name: "Avançar" }).click();
+    await expect(page.locator("#cpf-error")).toHaveText("Informe um CNPJ válido.");
+
+    await cnpjInput.fill("12abc34501de35");
+    await expect(cnpjInput).toHaveValue("12.ABC.345/01DE-35");
+    await expect(page.locator("#cpf-error")).toHaveText("");
+  });
+
+  test("campo estrangeiro é exibido apenas para Pessoa Jurídica e Enviado corporativo", async ({ page }) => {
+    await mockApis(page);
+    await page.route("**/api/validate-token*", (route) =>
+      route.fulfill({
+        json: { data: true, turma: { id: "TURMA-001", name: "Turma Playwright", availableSlots: 16 } }
+      })
+    );
+    await page.goto("/");
+
+    await selectRegistrationType(page, "Pessoa Física");
+    await expect(page.locator("#estrangeiro")).toHaveCount(0);
+    await page.locator('.lang-btn[data-lang="en"]').click();
+    await expect(page.locator("#estrangeiro")).toHaveCount(0);
+    await expect(page.getByLabel("CPF *")).toBeVisible();
+
+    await page.goto("/");
+    await page.getByRole("radio", { name: "Via Token", exact: true }).check();
+    await page.getByRole("radio", { name: "Indicação parceiro", exact: true }).check();
+    await page.locator("#token").fill("FULLGAUGE-6EY380IL10CCP3ZANSZZ");
+    await page.getByRole("button", { name: "Avançar" }).click();
+    await expect(page.locator("#estrangeiro")).toHaveCount(0);
+
+    await page.goto("/");
+    await page.getByRole("radio", { name: "Via Token", exact: true }).check();
+    await page.getByRole("radio", { name: "Enviado corporativo", exact: true }).check();
+    await page.locator("#token").fill("FULLGAUGE-6EY380IL10CCP3ZANSZZ");
+    await page.getByRole("button", { name: "Avançar" }).click();
+    await expect(page.locator("#estrangeiro")).toBeVisible();
+    await page.locator('.lang-btn[data-lang="en"]').click();
+    await expect(page.getByLabel("Foreigner")).toBeChecked();
+    await expect(page.getByLabel("NIF *")).toBeVisible();
+  });
+
+  test("trocar de idioma para espanhol ou ingles marca estrangeiro e exibe NIF para Pessoa Jurídica", async ({ page }) => {
+    await mockApis(page);
+    await page.goto("/");
+    await selectRegistrationType(page, "Pessoa Jurídica");
+
+    await page.locator('.lang-btn[data-lang="es"]').click();
+    await expect(page.getByLabel("Extranjero")).toBeChecked();
+    await expect(page.getByLabel("NIF *")).toBeVisible();
+    await expect(page.getByLabel("NIF *")).toBeEnabled();
+    await expect(page.getByLabel("Zip Code")).toBeVisible();
+
+    await page.locator('.lang-btn[data-lang="en"]').click();
+    await expect(page.getByLabel("Foreigner")).toBeChecked();
+    await expect(page.getByLabel("NIF *")).toBeVisible();
+    await expect(page.getByLabel("Zip Code")).toBeVisible();
+
+    await page.locator('.lang-btn[data-lang="pt"]').click();
+    await expect(page.getByLabel("Estrangeiro")).not.toBeChecked();
+    await expect(page.getByLabel("CNPJ *")).toBeVisible();
+    await expect(page.locator("#cepCobranca")).toHaveAttribute("required", "");
+  });
+
+  test("selecionar idioma antes de escolher Pessoa Jurídica mantém estrangeiro selecionado na etapa seguinte", async ({ page }) => {
+    await mockApis(page);
+    await page.goto("/");
+
+    // Troca para espanhol antes de escolher o tipo de inscrição
+    await page.locator('.lang-btn[data-lang="es"]').click();
+    await page.getByLabel("Persona Jurídica").click();
+    await page.getByRole("button", { name: "Avanzar" }).click();
+
+    await expect(page.getByLabel("Extranjero")).toBeChecked();
+    await expect(page.getByLabel("NIF *")).toBeVisible();
+    await expect(page.getByLabel("NIF *")).toBeEnabled();
+    await expect(page.getByLabel("Zip Code")).toBeVisible();
+  });
+
+  test("Pessoa Jurídica estrangeira informa bairro em texto livre", async ({ page }) => {
+    await mockApis(page);
+    await page.goto("/");
+    await selectRegistrationType(page, "Pessoa Jurídica");
+
+    await page.getByLabel("Razão Social *").fill("Empresa Estrangeira");
     await page.getByLabel("Estrangeiro").check();
 
     await expect(page.locator("#bairroCobranca")).toHaveAttribute("type", "text");
     await expect(page.locator("#bairroCobranca")).not.toHaveAttribute("required");
+  });
+
+  test("campo telefone não possui máscara para estrangeiro e permite preenchimento livre", async ({ page }) => {
+    await mockApis(page);
+    await page.goto("/");
+    await selectRegistrationType(page, "Pessoa Jurídica");
+
+    // Para brasileiro, aplica máscara
+    const phoneInput = page.getByLabel("Telefone / WhatsApp *");
+    await phoneInput.fill("51988887777");
+    await expect(phoneInput).toHaveValue("(51) 98888-7777");
+
+    // Marca como estrangeiro
+    await page.getByLabel("Estrangeiro").check();
+    await phoneInput.fill("+1 202 555-0147");
+    await expect(phoneInput).toHaveValue("+1 202 555-0147");
+  });
+
+  test("estrangeiro exibe apenas Cartão de crédito como forma de pagamento", async ({ page }) => {
+    await mockApis(page);
+    await page.goto("/");
+    await selectRegistrationType(page, "Pessoa Jurídica");
+
+    await page.getByLabel("Estrangeiro").check();
+    await page.getByLabel("Razão Social *").fill("Empresa Morales");
+    await page.getByLabel("Nome do responsável *").fill("Alejandro Morales");
+    await page.getByLabel("NIF *").fill("284591730");
+    await page.getByLabel("Telefone / WhatsApp *").fill("+351 912 345 678");
+    await page.getByLabel("E-mail *").fill("alejandro@example.com");
+    await page.getByLabel("Cidade *").last().fill("Porto");
+    await page.getByLabel("País *").selectOption("PT");
+    await page.getByRole("button", { name: "Avançar" }).click();
+
+    await completeCourseAndTerms(page, { legalEntity: true });
+
+    await expect(page.getByRole("radio", { name: "Pix" })).toHaveCount(0);
+    await expect(page.getByRole("radio", { name: "Cartão de crédito" })).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Cartão de crédito" })).toBeChecked();
+  });
+
+  test("estrangeiro seleciona DDI separado e concatena DDI + telefone antes de enviar", async ({ page }) => {
+    let paymentPayload;
+    await mockApis(page, { status: "pending" });
+    await page.context().route("https://sandbox.ipag.com.br/link/ddi-test", (route) =>
+      route.fulfill({ contentType: "text/html", body: "<h1>Checkout</h1>" })
+    );
+    await page.route("**/api/payment-link", async (route) => {
+      paymentPayload = route.request().postDataJSON();
+      await route.fulfill({
+        json: {
+          success: true,
+          link: "https://sandbox.ipag.com.br/link/ddi-test",
+          paymentReference: "FG-DDI-001"
+        }
+      });
+    });
+
+    await page.goto("/");
+    await selectRegistrationType(page, "Pessoa Jurídica");
+    await expect(page.locator("#telefoneDdi")).toHaveCount(0);
+
+    await page.getByLabel("Estrangeiro").check();
+    await expect(page.locator("#telefoneDdi")).toBeVisible();
+
+    await page.getByLabel("Razão Social *").fill("Northstar LLC");
+    await page.getByLabel("Nome do responsável *").fill("John Doe");
+    await page.getByLabel("NIF *").fill("00-0000000");
+    await page.locator("#telefoneDdi").selectOption("+1");
+    await page.getByLabel("Telefone / WhatsApp *").fill("6507201123");
+    await page.getByLabel("E-mail *").fill("john@northstar.example");
+    await page.getByLabel("País *").selectOption("US");
+    await page.getByLabel("Cidade *").last().fill("Austin");
+    await page.getByRole("button", { name: "Avançar" }).click();
+
+    await completeCourseAndTerms(page, { legalEntity: true });
+
+    await page.getByRole("button", { name: "Avançar" }).click();
+    await expect(page.getByRole("heading", { name: "Aguardando pagamento" })).toBeVisible();
+
+    expect(paymentPayload.phone).toBe("+1 6507201123");
+    expect(paymentPayload.registrationPayload.telefone).toBe("+1 6507201123");
+    expect(paymentPayload.registrationPayload.telefoneDdi).toBeUndefined();
+  });
+
+  test("modo debug permite simular pagamento e confirmar sem chamar o iPag", async ({ page }) => {
+    let paymentPayload;
+    let simulatePayload;
+    await mockApis(page, { status: "pending" });
+    await page.route("**/api/public-config", (route) =>
+      route.fulfill({ json: { turnstileSiteKey: "turnstile-test-key", paymentSimulationEnabled: true } })
+    );
+    await page.route("**/api/payment-link", async (route) => {
+      paymentPayload = route.request().postDataJSON();
+      await route.fulfill({
+        json: {
+          success: true,
+          simulated: true,
+          link: "https://app.test/?simulatedPayment=FG-SIM-001",
+          paymentReference: "FG-SIM-001",
+          amount: "908.50"
+        }
+      });
+    });
+    await page.route("**/api/dev/simulate-payment", async (route) => {
+      simulatePayload = route.request().postDataJSON();
+      await route.fulfill({
+        json: { success: true, simulated: true, status: "paid", paymentReference: "FG-SIM-001" }
+      });
+    });
+
+    await page.goto("/?debug");
+    await selectRegistrationType(page, "Pessoa Física");
+    await fillCommonRegistration(page);
+    await completeCourseAndTerms(page);
+
+    await page.getByRole("radio", { name: "Pix" }).check();
+    await page.getByRole("button", { name: "Simular pagamento (Dev)" }).click();
+
+    expect(paymentPayload.simulatePayment).toBe(true);
+    await expect(page.getByRole("button", { name: "Confirmar pagamento simulado (Dev)" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Confirmar pagamento simulado (Dev)" }).click();
+    expect(simulatePayload.paymentReference).toBe("FG-SIM-001");
+    await expect(page.locator("#statusMessage")).toContainText("Cadastro enviado com sucesso!");
+  });
+
+  test("link com ?prefill abre diretamente na etapa 4 com dados anteriores preenchidos", async ({ page }) => {
+    await mockApis(page);
+    await page.route("**/api/prefill?code=PREFILL123", (route) =>
+      route.fulfill({
+        json: {
+          success: true,
+          step: 4,
+          lang: "pt",
+          data: {
+            tipoPessoa: "PJ",
+            relacao: "GERAL",
+            razaoSocial: "Empresa Prefill Ltda",
+            fullName: "Maria Prefill",
+            cpf: "04.252.011/0001-10",
+            telefone: "(51) 98888-7777",
+            email: "maria@prefill.example",
+            cepCobranca: "92010-000",
+            enderecoCobranca: "Rua dos Testes",
+            numeroEnderecoCobranca: "100",
+            bairroCobranca: "Centro",
+            cidadeCobranca: "Canoas",
+            estadoCobranca: "RS",
+            paisCobranca: "BR",
+            turmas: "TURMA-001",
+            vagasDesejadas: "2"
+          }
+        }
+      })
+    );
+
+    await page.goto("/?prefill=PREFILL123");
+    await expect(page.getByRole("heading", { name: "Termo de Inscrição" })).toBeVisible();
+
+    const termsLink = page.getByRole("link", { name: /Leia os Termos de Uso|Baixar Termos de Uso/ });
+    await termsLink.click({ noWaitAfter: true }).catch(() => {});
+    for (const checkbox of await page.getByRole("checkbox").all()) {
+      await checkbox.check();
+    }
+    await page.getByRole("button", { name: "Avançar" }).click();
+
+    await expect(page.getByRole("heading", { name: "Pagamento" })).toBeVisible();
+    await expect(page.getByText("Turma Playwright")).toBeVisible();
   });
 
   test("turma sem vagas permite solicitar lista de espera sem abrir pagamento", async ({ page }) => {
@@ -474,6 +750,10 @@ test.describe("fluxo de pagamento", () => {
 
     await page.goto("/");
     await selectRegistrationType(page, "Pessoa Física");
+
+    await page.getByLabel("CEP *").fill("92010000");
+    await expect(page.getByLabel("País *")).toHaveValue("BR");
+
     await fillCommonRegistration(page);
     await page.getByLabel("Turmas *").selectOption("TURMA-0002");
     await page.getByLabel(/Esta turma está sem vagas/).check();
@@ -489,6 +769,27 @@ test.describe("fluxo de pagamento", () => {
     await expect(page.getByRole("heading", { name: "Solicitação enviada com sucesso!" })).toBeVisible();
     expect(registerPayload.listaEspera).toBe(true);
     expect(registerPayload.turmas).toBe("TURMA-0002");
+  });
+
+  test("trocar de turma sem vagas para turma com vagas limpa listaEspera e segue para pagamento", async ({ page }) => {
+    await mockApis(page);
+    await page.goto("/");
+    await selectRegistrationType(page, "Pessoa Física");
+    await fillCommonRegistration(page);
+
+    await page.getByLabel("Turmas *").selectOption("TURMA-0002");
+    await page.getByLabel(/Esta turma está sem vagas/).check();
+    await page.getByLabel("Turmas *").selectOption("TURMA-001");
+    await expect(page.locator("#waiting-list-card")).toHaveCount(0);
+    await page.getByRole("button", { name: "Avançar" }).click();
+
+    const termsLink = page.getByRole("link", { name: /Leia os Termos de Uso|Baixar Termos de Uso/ });
+    await termsLink.click({ noWaitAfter: true }).catch(() => {});
+    for (const checkbox of await page.getByRole("checkbox").all()) {
+      await checkbox.check();
+    }
+    await page.getByRole("button", { name: "Avançar" }).click();
+    await expect(page.getByRole("heading", { name: "Pagamento" })).toBeVisible();
   });
 });
 
@@ -548,13 +849,13 @@ test("resumo aguarda a simulação com animação e bloqueia pagamento até rece
   await expect(page.locator("#paymentTaxes")).toHaveAttribute("aria-busy", "true");
   await expect(page.locator("#paymentTotalAmount")).toHaveText("Carregando...");
   await page.getByRole("radio", { name: "Pix" }).check();
-  await expect(page.getByRole("button", { name: "Ir para o iPag" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Avançar" })).toBeDisabled();
   release();
   await expect(page.locator("#paymentTotalAmount")).toHaveText("R$ 1.200,00");
   await expect(page.locator("#paymentAmountPerSlot")).toHaveText("R$ 1.200,00");
   await expect(page.locator("#paymentTaxes")).toHaveAttribute("aria-busy", "false");
   await expect(page.locator(".payment-tax-loading")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Ir para o iPag" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Avançar" })).toBeEnabled();
 });
 
 test("preço alterado atualiza o resumo e exige nova confirmação antes do checkout", async ({ page }) => {
@@ -574,13 +875,10 @@ test("preço alterado atualiza o resumo e exige nova confirmação antes do chec
     return route.fulfill({ status: 409, json: { error: "Valor alterado" } });
   });
   await page.getByRole("radio", { name: "Pix" }).check();
-  const popupPromise = page.waitForEvent("popup");
-  await page.getByRole("button", { name: "Ir para o iPag" }).click();
-  const popup = await popupPromise;
-  await expect.poll(() => popup.isClosed()).toBe(true);
+  await page.getByRole("button", { name: "Avançar" }).click();
   await expect(page.locator("#paymentTotalAmount")).toHaveText("R$ 1.500,00");
   await expect(page.locator("#statusMessage")).toContainText("O valor mudou. Confira o resumo atualizado antes de continuar.");
-  await expect(page.getByRole("button", { name: "Ir para o iPag" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Avançar" })).toBeEnabled();
 });
 
 test("Pessoa Jurídica fora de Canoas exibe somente a coluna do seu cenário", async ({ page }) => {

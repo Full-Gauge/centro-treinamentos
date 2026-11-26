@@ -23,7 +23,7 @@ const i18n = {
     previous: "Voltar",
     next: "Avançar",
     submit: "Enviar cadastro",
-    goToIpag: "Ir para o iPag",
+    goToIpag: "Avançar",
     requiredLegend: "Campos com * são obrigatórios.",
     confirmTitle: "Confirmação",
     confirmCancel: "Cancelar",
@@ -132,7 +132,7 @@ const i18n = {
     previous: "Back",
     next: "Next",
     submit: "Submit registration",
-    goToIpag: "Go to iPag",
+    goToIpag: "Next",
     requiredLegend: "Fields marked with * are required.",
     confirmTitle: "Confirmation",
     confirmCancel: "Cancel",
@@ -241,7 +241,7 @@ const i18n = {
     previous: "Volver",
     next: "Avanzar",
     submit: "Enviar registro",
-    goToIpag: "Ir a iPag",
+    goToIpag: "Avanzar",
     requiredLegend: "Los campos con * son obligatorios.",
     confirmTitle: "Confirmación",
     confirmCancel: "Cancelar",
@@ -381,6 +381,49 @@ const COUNTRY_OPTIONS = [
   { value: "JP", label: { pt: "Japão", en: "Japan", es: "Japón" } },
   { value: "AU", label: { pt: "Austrália", en: "Australia", es: "Australia" } }
 ];
+
+const COUNTRY_DDI_MAP = {
+  BR: "+55",
+  AR: "+54",
+  BO: "+591",
+  CL: "+56",
+  CO: "+57",
+  EC: "+593",
+  MX: "+52",
+  PY: "+595",
+  PE: "+51",
+  UY: "+598",
+  VE: "+58",
+  US: "+1",
+  CA: "+1",
+  PT: "+351",
+  ES: "+34",
+  FR: "+33",
+  DE: "+49",
+  IT: "+39",
+  GB: "+44",
+  AO: "+244",
+  MZ: "+258",
+  ZA: "+27",
+  CN: "+86",
+  IN: "+91",
+  JP: "+81",
+  AU: "+61"
+};
+
+const DDI_OPTIONS = COUNTRY_OPTIONS
+  .filter((c) => COUNTRY_DDI_MAP[c.value])
+  .map((c) => ({ code: COUNTRY_DDI_MAP[c.value], country: c.value, label: `${c.value} (${COUNTRY_DDI_MAP[c.value]})` }));
+
+function getFullPhone() {
+  const raw = String(formData.telefone || "").trim();
+  if (!isForeigner()) return raw;
+  const ddi = String(formData.telefoneDdi || "").trim();
+  if (!ddi) return raw;
+  if (!raw) return "";
+  if (raw.startsWith("+")) return raw;
+  return `${ddi} ${raw}`;
+}
 
 const STEPS = [
   {
@@ -654,21 +697,61 @@ let turmasFromPartnerToken = null;
 let allTurmasOptions = [];
 let allEmpresaOptions = DEFAULT_EMPRESA_OPTIONS.slice();
 let paymentQuote = null;
+function supportsForeignerOption(tipoPessoa = formData.tipoPessoa) {
+  return ["PJ", "Enviado corporativo"].includes(tipoPessoa);
+}
+
+function isForeigner() {
+  if (!supportsForeignerOption()) {
+    return false;
+  }
+  if (typeof formData.estrangeiro === "boolean") {
+    return formData.estrangeiro;
+  }
+  return currentLang !== "pt";
+}
+
 const FOREIGNER_OPTIONAL_ADDRESS_FIELDS = [
+  "cepCobranca",
   "enderecoCobranca",
   "numeroEnderecoCobranca",
   "bairroCobranca",
   "complementoCobranca",
 ];
 
+const FOREIGNER_ADDRESS_ORDER = [
+  "paisCobranca",
+  "cepCobranca",
+  "cidadeCobranca",
+  "bairroCobranca",
+  "enderecoCobranca",
+  "numeroEnderecoCobranca",
+  "complementoCobranca",
+  "estadoCobranca",
+];
+
+function getOrderedStepFields(step) {
+  if (!isForeigner()) return step.fields;
+  const firstAddressIndex = step.fields.findIndex((f) => FOREIGNER_ADDRESS_ORDER.includes(f.id));
+  if (firstAddressIndex === -1) return step.fields;
+
+  const byId = new Map(step.fields.map((f) => [f.id, f]));
+  const reorderedAddress = FOREIGNER_ADDRESS_ORDER.map((id) => byId.get(id)).filter(Boolean);
+  const before = step.fields.slice(0, firstAddressIndex).filter((f) => !FOREIGNER_ADDRESS_ORDER.includes(f.id));
+  const after = step.fields.slice(firstAddressIndex).filter((f) => !FOREIGNER_ADDRESS_ORDER.includes(f.id));
+  return [...before, ...reorderedAddress, ...after];
+}
+
 function isRequiredField(field) {
+  const foreigner = isForeigner();
   return field.required
-    && !(formData.estrangeiro && (field.id === "cpf" || FOREIGNER_OPTIONAL_ADDRESS_FIELDS.includes(field.id)));
+    && !(foreigner && FOREIGNER_OPTIONAL_ADDRESS_FIELDS.includes(field.id));
 }
 const PAYMENT_WINDOW_NAME = "fgIpagPaymentWindow";
 let paymentStatusTimer = null;
 let paymentReference = "";
 let turnstileSiteKey = "";
+let paymentSimulationEnabled = false;
 let turnstileToken = "";
 let turnstileWidgetId = null;
 let waitlistSubmitted = false;
@@ -862,17 +945,17 @@ function mountTurnstileWidget() {
 }
 
 function isValidCnpj(value) {
-  const digits = String(value).replace(/\D/g, "");
-  if (digits.length !== 14 || /^([0-9])\1{13}$/.test(digits)) return false;
+  const clean = String(value).toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (!/^[A-Z0-9]{12}\d{2}$/.test(clean) || /^([A-Z0-9])\1{13}$/.test(clean)) return false;
 
   const calculateDigit = (length) => {
     const weights = length === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
-    const sum = weights.reduce((total, weight, index) => total + Number(digits[index]) * weight, 0);
+    const sum = weights.reduce((total, weight, index) => total + (clean.charCodeAt(index) - 48) * weight, 0);
     const remainder = sum % 11;
     return remainder < 2 ? 0 : 11 - remainder;
   };
 
-  return calculateDigit(12) === Number(digits[12]) && calculateDigit(13) === Number(digits[13]);
+  return calculateDigit(12) === Number(clean[12]) && calculateDigit(13) === Number(clean[13]);
 }
 
 function isValidPhone(value) {
@@ -881,6 +964,14 @@ function isValidPhone(value) {
 }
 
 function applyMask(value, mask) {
+  if (mask === "cnpj") {
+    const alnum = String(value).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 14);
+    return alnum.replace(
+      /^([A-Z0-9]{0,2})([A-Z0-9]{0,3})([A-Z0-9]{0,3})([A-Z0-9]{0,4})([A-Z0-9]{0,2})$/,
+      (_, part1, part2, part3, part4, part5) =>
+        [part1, part2 && `.${part2}`, part3 && `.${part3}`, part4 && `/${part4}`, part5 && `-${part5}`].join("")
+    );
+  }
   const digits = value.replace(/\D/g, "");
   if (mask === "cpf") {
     return digits
@@ -888,13 +979,6 @@ function applyMask(value, mask) {
       .replace(/^(\d{3})(\d)/, "$1.$2")
       .replace(/^(\d{3})\.(\d{3})(\d)/, "$1.$2.$3")
       .replace(/\.(\d{3})(\d)/, ".$1-$2");
-  }
-  if (mask === "cnpj") {
-    return digits.slice(0, 14).replace(
-      /^(\d{0,2})(\d{0,3})(\d{0,3})(\d{0,4})(\d{0,2})$/,
-      (_, part1, part2, part3, part4, part5) =>
-        [part1, part2 && `.${part2}`, part3 && `.${part3}`, part4 && `/${part4}`, part5 && `-${part5}`].join("")
-    );
   }
   if (mask === "phone") {
     if (digits.length <= 10) {
@@ -957,6 +1041,7 @@ async function lookupCep(value) {
       formData.estadoCobranca = data.uf;
       cepAutofillValues.estadoCobranca = data.uf;
     }
+    setAddressFieldValue("paisCobranca", "BR");
     setCepHelper(t("cepFound"), "success");
   } catch {
     if (requestId === cepLookupSequence) setCepHelper(t("cepUnavailable"), "warning");
@@ -1047,6 +1132,10 @@ function selectedTurmaHasNoSeats() {
   const field = STEPS.find((step) => step.fields.some((item) => item.id === "turmas"))?.fields.find((item) => item.id === "turmas");
   const option = field?.options?.find((item) => typeof item === "object" && item.value === formData.turmas);
   return option ? formatTurmaAvailability(option).state === "empty" : false;
+}
+
+function isWaitlistRegistration() {
+  return Boolean(formData.listaEspera) && selectedTurmaHasNoSeats();
 }
 
 function applyPartnerTurmaSelection(turmaOption) {
@@ -1180,31 +1269,43 @@ function renderFields() {
       ${turnstileSiteKey ? `<div class="turnstile-payment-wrap full"><div id="turnstile-payment-widget" class="cf-turnstile" data-sitekey="${escapeHtml(turnstileSiteKey)}"></div></div>` : ""}`
     : "";
 
-  container.innerHTML = classSelectionNoticeHtml + paymentStepHtml + termsLinkHtml + step.fields
+  const orderedFields = getOrderedStepFields(step);
+
+  container.innerHTML = classSelectionNoticeHtml + paymentStepHtml + termsLinkHtml + orderedFields
     .map((f) => {
       if (f.id === "tokenRelation" && !["VIA_TOKEN", "PARCEIRO", "TOKEN"].includes(formData.relacao)) return "";
       // O campo token é obrigatório para Parceiro e para inscrição com token.
       if (f.id === "token" && !["PARCEIRO", "TOKEN"].includes(formData.relacao)) return "";
       if (f.id === "cidade" && (isDirectRegistration() || ["PF", "PJ"].includes(formData.tipoPessoa))) return "";
       if (["segmento", "atuacao"].includes(f.id) && formData.tipoPessoa === "PJ") return "";
-      if (f.id === "cepCobranca" && formData.estrangeiro) return "";
-      if (f.id === "estadoCobranca" && formData.estrangeiro) return "";
+      if (f.id === "estrangeiro" && !supportsForeignerOption()) return "";
+      if (f.id === "estadoCobranca" && isForeigner()) return "";
       if (f.onlyFor && formData.tipoPessoa !== f.onlyFor) return "";
       if (f.id === "vagasDesejadas" && !formData.turmas) return "";
       if (f.id === "vagasDesejadas" && selectedTurmaHasNoSeats()) return "";
       if (f.id === "empresa" && formData.tipoPessoa !== "PARCEIRO") return "";
       const fieldType = (f.id === "empresa" && formData.relacao === "GERAL") ? "text" : f.type;
 
-      const isCnpjField = f.id === "cpf" && formData.tipoPessoa === "PJ";
-      const label = isCnpjField
-        ? { pt: "CNPJ *", en: "CNPJ *", es: "CNPJ *" }[currentLang]
-        : f.id === "fullName" && formData.tipoPessoa === "PJ"
-          ? { pt: "Nome do responsável *", en: "Responsible person *", es: "Nombre del responsable *" }[currentLang]
-          : (f.label[currentLang] || f.label.pt);
+      const foreigner = isForeigner();
+      const isNifField = f.id === "cpf" && foreigner;
+      const isCnpjField = f.id === "cpf" && formData.tipoPessoa === "PJ" && !foreigner;
+      const label = isNifField
+        ? { pt: "NIF *", en: "NIF *", es: "NIF *" }[currentLang]
+        : isCnpjField
+          ? { pt: "CNPJ *", en: "CNPJ *", es: "CNPJ *" }[currentLang]
+          : f.id === "fullName" && formData.tipoPessoa === "PJ"
+            ? { pt: "Nome do responsável *", en: "Responsible person *", es: "Nombre del responsable *" }[currentLang]
+            : f.id === "cepCobranca" && foreigner
+              ? "Zip Code"
+              : (f.label[currentLang] || f.label.pt);
       const fieldLabel = isRequiredField(f) ? label : label.replace(/\s*\*$/, "");
       let val = f.id === "relacao"
         ? (["VIA_TOKEN", "PARCEIRO", "TOKEN"].includes(formData.relacao) ? "VIA_TOKEN" : (formData.tipoPessoa || ""))
-        : f.id === "tokenRelation" ? formData.relacao : (formData[f.id] ?? "");
+        : f.id === "tokenRelation"
+          ? formData.relacao
+          : f.id === "estrangeiro"
+            ? isForeigner()
+            : (formData[f.id] ?? "");
       const fullClass = f.full ? "full" : "";
 
       if (fieldType === "select") {
@@ -1326,7 +1427,14 @@ function renderFields() {
       }
 
       if (fieldType === "radio") {
-        const chips = f.options.map((o) => {
+        const radioOptions = f.id === "formaPagamento" && foreigner
+          ? f.options.filter((o) => o.value === "creditcard")
+          : f.options;
+        if (f.id === "formaPagamento" && foreigner && formData.formaPagamento !== "creditcard") {
+          formData.formaPagamento = "creditcard";
+          val = "creditcard";
+        }
+        const chips = radioOptions.map((o) => {
           const optLabel = o.label[currentLang] || o.label.pt;
           const checked = val === o.value ? " checked" : "";
           return `<label class="radio-chip${val === o.value ? " radio-chip--selected" : ""}">
@@ -1343,11 +1451,12 @@ function renderFields() {
       }
 
       if (fieldType === "checkbox") {
-        const checked = val === true ? " checked" : "";
+        const isChecked = f.id === "estrangeiro" ? isForeigner() : val === true;
+        const checked = isChecked ? " checked" : "";
         const disabledAttr = checkboxesInitiallyDisabled ? "disabled" : ""; // Aplica o disabled aqui
         return `<div class="field-wrap ${fullClass}" id="field-wrap-${f.id}">
           <div class="checkbox-group">
-            <label class="checkbox-chip${val === true ? " checkbox-chip--selected" : ""}" for="${f.id}">
+            <label class="checkbox-chip${isChecked ? " checkbox-chip--selected" : ""}" for="${f.id}">
               <input type="checkbox" id="${f.id}" name="${f.id}" ${checked} ${isRequiredField(f) ? "required" : ""} ${disabledAttr}>
               <span>${fieldLabel}</span>
             </label>
@@ -1360,19 +1469,28 @@ function renderFields() {
       const cepHelper = f.id === "cepCobranca"
         ? `<p id="cepCobranca-helper" class="helper cep-helper" aria-live="polite"></p>`
         : "";
-      return `<div class="field-wrap ${fullClass}" id="field-wrap-${f.id}">
-        <label for="${f.id}">${fieldLabel}</label>
-        <input
+      const phoneInputHtml = `<input
           type="${fieldType}"
           id="${f.id}"
           name="${f.id}"
           value="${escapeHtml(f.uppercase ? val.toUpperCase() : val)}"
           ${isRequiredField(f) ? "required" : ""}
-          ${f.id === "cpf" && formData.estrangeiro ? "disabled" : ""}
-          ${(f.validateEmail || f.validateToken || f.validateCpf || f.validatePhone || isCnpjField) ? `aria-describedby="${errorId}"` : ""}
+          ${(f.validateEmail || f.validateToken || (!foreigner && (f.validateCpf || isCnpjField || f.validateCep)) || f.validatePhone) ? `aria-describedby="${errorId}"` : ""}
           autocomplete="off"
-          ${f.uppercase ? 'style="text-transform: uppercase;"' : ''}>
-        ${(f.validateEmail || f.validateToken || f.validateCpf || f.validatePhone || isCnpjField) ? `<span class="input-error-msg" id="${errorId}" role="alert"></span>` : ""}
+          ${f.uppercase ? 'style="text-transform: uppercase;"' : ''}>`;
+      const fieldControlHtml = f.id === "telefone" && foreigner
+        ? `<div class="phone-ddi-row">
+            <select id="telefoneDdi" name="telefoneDdi" class="phone-ddi-select" aria-label="DDI" required>
+              <option value="">DDI</option>
+              ${DDI_OPTIONS.map((opt) => `<option value="${escapeHtml(opt.code)}"${formData.telefoneDdi === opt.code ? " selected" : ""}>${escapeHtml(opt.label)}</option>`).join("")}
+            </select>
+            ${phoneInputHtml}
+          </div>`
+        : phoneInputHtml;
+      return `<div class="field-wrap ${fullClass}" id="field-wrap-${f.id}">
+        <label for="${f.id}">${fieldLabel}</label>
+        ${fieldControlHtml}
+        ${(f.validateEmail || f.validateToken || (!foreigner && (f.validateCpf || isCnpjField || f.validateCep)) || f.validatePhone || isNifField) ? `<span class="input-error-msg" id="${errorId}" role="alert"></span>` : ""}
         ${cepHelper}
       </div>`;
     })
@@ -1382,7 +1500,7 @@ function renderFields() {
   loadPaymentTaxes();
 
   // === EVENT LISTENERS (corrigido) ===
-  step.fields.forEach((f) => {
+  orderedFields.forEach((f) => {
     const fieldType = (f.id === "empresa" && formData.relacao === "GERAL") ? "text" : f.type;
 
     if (fieldType === "radio") {
@@ -1397,9 +1515,12 @@ function renderFields() {
 
           if (f.id === "relacao" || f.id === "tokenRelation") {
             const isTokenRegistration = radio.value === "TOKEN";
+            const nextTipoPessoa = isTokenRegistration ? "Enviado corporativo" : radio.value;
+            const shouldDefaultForeigner = supportsForeignerOption(nextTipoPessoa) && (formData.estrangeiro === true || currentLang !== "pt");
             formData = {
-              tipoPessoa: isTokenRegistration ? "Enviado corporativo" : radio.value,
-              relacao: ["VIA_TOKEN", "PARCEIRO", "TOKEN"].includes(radio.value) ? radio.value : "GERAL"
+              tipoPessoa: nextTipoPessoa,
+              relacao: ["VIA_TOKEN", "PARCEIRO", "TOKEN"].includes(radio.value) ? radio.value : "GERAL",
+              ...(shouldDefaultForeigner ? { estrangeiro: true } : {})
             };
             turmasFromPartnerToken = null;
             updateTurmasFieldOptions();
@@ -1433,6 +1554,15 @@ function renderFields() {
     }
 
     // Para todos os outros campos (incluindo token)
+    if (f.id === "telefone" && isForeigner()) {
+      const ddiEl = document.getElementById("telefoneDdi");
+      ddiEl?.addEventListener("change", () => {
+        formData.telefoneDdi = ddiEl.value;
+        ddiEl.classList.remove("invalid", "required-empty");
+        const errSpan = document.getElementById("telefone-error");
+        if (errSpan && ddiEl.value) errSpan.textContent = "";
+      });
+    }
     const el = document.getElementById(f.id);
     if (!el) return;
 
@@ -1443,8 +1573,16 @@ function renderFields() {
       if (wrap) wrap.classList.remove("invalid-group"); // Remove o erro ao interagir
       el.classList.remove("invalid");
       let v = el.value;
-      const isCnpjField = f.id === "cpf" && formData.tipoPessoa === "PJ";
-      const inputMask = isCnpjField ? "cnpj" : f.mask;
+      const foreigner = isForeigner();
+      const isNifField = f.id === "cpf" && foreigner;
+      const isCnpjField = f.id === "cpf" && formData.tipoPessoa === "PJ" && !foreigner;
+      const inputMask = isNifField
+        ? null
+        : (f.id === "cepCobranca" && foreigner)
+          ? null
+          : (f.id === "telefone" && foreigner)
+            ? null
+            : (isCnpjField ? "cnpj" : f.mask);
       if (inputMask) {
         v = applyMask(v, inputMask);
         el.value = v;
@@ -1459,9 +1597,8 @@ function renderFields() {
         el.closest(".checkbox-chip")?.classList.toggle("checkbox-chip--selected", el.checked);
 
         if (f.id === "estrangeiro") {
+          formData.estrangeiro = el.checked;
           if (el.checked) {
-            formData.cpf = "";
-            formData.cepCobranca = "";
             formData.estadoCobranca = "";
           }
           render();
@@ -1471,10 +1608,10 @@ function renderFields() {
         // Se estivermos na última etapa, atualizamos o estado do botão de submit em tempo real
         const isLast = currentStep === getRegistrationSteps().length - 1;
         if (isLast) renderButtons();
-      } else if (f.id === "turmas" && v) {
+      } else if (f.id === "turmas") {
         // Atualiza a disponibilidade sem ocupar a tela com módulos.
         formData[f.id] = v;
-        formData.listaEspera = false;
+        delete formData.listaEspera;
         formData.vagasDesejadas = "";
         updateTurmaAvailabilityMessage(v);
         render();
@@ -1483,7 +1620,16 @@ function renderFields() {
         formData[f.id] = v;
       }
 
-      if (f.id === "cepCobranca") scheduleCepLookup(v);
+      if (f.id === "cepCobranca" && !foreigner) scheduleCepLookup(v);
+
+      if (f.id === "paisCobranca" && foreigner && COUNTRY_DDI_MAP[v] && !formData.telefoneDdi) {
+        formData.telefoneDdi = COUNTRY_DDI_MAP[v];
+        const ddiEl = document.getElementById("telefoneDdi");
+        if (ddiEl) {
+          ddiEl.value = formData.telefoneDdi;
+          ddiEl.classList.remove("invalid", "required-empty");
+        }
+      }
 
       // Limpa erro de e-mail em tempo real
       if (f.validateEmail) {
@@ -1495,19 +1641,31 @@ function renderFields() {
         }
       }
 
-      if (f.validateCpf && !isCnpjField && isValidCpf(v)) {
+      if (f.validateCpf && !isCnpjField && !foreigner && isValidCpf(v)) {
         el.classList.remove("invalid");
         const errSpan = document.getElementById(`${f.id}-error`);
         if (errSpan) errSpan.textContent = "";
       }
 
-      if (f.validatePhone && isValidPhone(v)) {
+      if (f.validatePhone) {
+        if (!foreigner && isValidPhone(v)) {
+          el.classList.remove("invalid");
+          const errSpan = document.getElementById(`${f.id}-error`);
+          if (errSpan) errSpan.textContent = "";
+        } else if (foreigner && v.trim()) {
+          el.classList.remove("invalid");
+          const errSpan = document.getElementById(`${f.id}-error`);
+          if (errSpan) errSpan.textContent = "";
+        }
+      }
+
+      if (isCnpjField && !foreigner && isValidCnpj(v)) {
         el.classList.remove("invalid");
         const errSpan = document.getElementById(`${f.id}-error`);
         if (errSpan) errSpan.textContent = "";
       }
 
-      if (isCnpjField && isValidCnpj(v)) {
+      if (isNifField && v.trim()) {
         el.classList.remove("invalid");
         const errSpan = document.getElementById(`${f.id}-error`);
         if (errSpan) errSpan.textContent = "";
@@ -1591,6 +1749,8 @@ function renderButtons() {
     if (prevBtn) prevBtn.style.visibility = "hidden";
     if (nextBtn) nextBtn.style.display = "none";
     if (submitBtn) submitBtn.style.display = "none";
+    const simBtn = document.getElementById("simulatePaymentBtn");
+    if (simBtn) simBtn.style.display = "none";
     return;
   }
 
@@ -1620,6 +1780,25 @@ function renderButtons() {
     const termsStep = STEPS.find((s) => s.termsLink);
     const termsAccepted = !termsStep || termsStep.fields.every(f => f.type !== "checkbox" || !f.required || formData[f.id] === true);
     submitBtn.disabled = isSubmittingForm || (isLast && (!termsAccepted || (!isDirectRegistration() && !paymentQuote)));
+
+    const canSimulatePayment = isLast
+      && !isDirectRegistration()
+      && paymentSimulationEnabled
+      && new URLSearchParams(window.location.search).has("debug");
+    let simBtn = document.getElementById("simulatePaymentBtn");
+    if (canSimulatePayment && !simBtn) {
+      simBtn = document.createElement("button");
+      simBtn.type = "button";
+      simBtn.id = "simulatePaymentBtn";
+      simBtn.className = "ghost-btn";
+      simBtn.textContent = "Simular pagamento (Dev)";
+      simBtn.addEventListener("click", handleSimulatedSubmit);
+      submitBtn.parentNode?.insertBefore(simBtn, submitBtn);
+    }
+    if (simBtn) {
+      simBtn.style.display = canSimulatePayment ? "inline-flex" : "none";
+      simBtn.disabled = submitBtn.disabled;
+    }
   }
   if (prevBtn) prevBtn.innerHTML = `<span class="btn-icon btn-icon-arrow" aria-hidden="true">←</span><span class="btn-label">${t("previous")}</span>`;
 }
@@ -1680,7 +1859,9 @@ function validateCurrentStep() {
 
     const el = document.getElementById(f.id);
     if (!el) return;
-    const isCnpjField = f.id === "cpf" && formData.tipoPessoa === "PJ";
+    const foreigner = isForeigner();
+    const isNifField = f.id === "cpf" && foreigner;
+    const isCnpjField = f.id === "cpf" && formData.tipoPessoa === "PJ" && !foreigner;
     el.classList.remove("invalid");
     el.removeAttribute("data-error");
 
@@ -1727,28 +1908,38 @@ function validateCurrentStep() {
       }
     }
 
-    if (f.validateCpf && !isCnpjField && !formData.estrangeiro && el.value.trim() && !isValidCpf(el.value)) {
+    if (f.validateCpf && !isCnpjField && !foreigner && el.value.trim() && !isValidCpf(el.value)) {
       el.classList.add("invalid");
       const errSpan = document.getElementById(`${f.id}-error`);
       if (errSpan) errSpan.textContent = t("invalidCpf");
       valid = false;
     }
 
-    if (f.validatePhone && el.value.trim() && !isValidPhone(el.value)) {
+    if (f.validatePhone && !foreigner && el.value.trim() && !isValidPhone(el.value)) {
       el.classList.add("invalid");
       const errSpan = document.getElementById(`${f.id}-error`);
       if (errSpan) errSpan.textContent = t("invalidPhone");
       valid = false;
     }
 
-    if (f.validateCep && el.value.trim() && !/^\d{5}-?\d{3}$/.test(el.value.trim())) {
+    if (f.id === "telefone" && foreigner) {
+      const ddiEl = document.getElementById("telefoneDdi");
+      if (ddiEl && !ddiEl.value && !el.value.trim().startsWith("+")) {
+        ddiEl.classList.add("invalid", "required-empty");
+        const errSpan = document.getElementById("telefone-error");
+        if (errSpan) errSpan.textContent = t("requiredField");
+        valid = false;
+      }
+    }
+
+    if (f.validateCep && !foreigner && el.value.trim() && !/^\d{5}-?\d{3}$/.test(el.value.trim())) {
       el.classList.add("invalid");
       const errSpan = document.getElementById(`${f.id}-error`);
       if (errSpan) errSpan.textContent = t("invalidCep");
       valid = false;
     }
 
-      if (isCnpjField && !formData.estrangeiro && el.value.trim() && !isValidCnpj(el.value)) {
+    if (isCnpjField && !foreigner && el.value.trim() && !isValidCnpj(el.value)) {
       el.classList.add("invalid");
       const errSpan = document.getElementById(`${f.id}-error`);
       if (errSpan) errSpan.textContent = t("invalidCnpj");
@@ -1831,7 +2022,7 @@ async function goNext() {
   clearStatus();
 
   const termsStepIndex = STEPS.findIndex((step) => step.termsLink);
-  if (currentStep === termsStepIndex && formData.listaEspera) {
+  if (currentStep === termsStepIndex && isWaitlistRegistration()) {
     await handleRegistrationSubmission(true);
     return;
   }
@@ -1973,23 +2164,36 @@ async function handleSubmit() {
   }
 
   if (isDirectRegistration()) {
-    await handleRegistrationSubmission(!!formData.listaEspera);
+    await handleRegistrationSubmission(isWaitlistRegistration());
     return;
   }
 
   if (!paymentQuote) return;
 
-  const paymentWindow = window.open("about:blank", PAYMENT_WINDOW_NAME);
   isSubmittingForm = true;
   renderButtons(); // Mostra o loader no botão de submit
 
-  await handleSuccessfulSubmission(paymentWindow);
+  await handleSuccessfulSubmission(null);
+  isSubmittingForm = false;
+  renderButtons();
+}
+
+async function handleSimulatedSubmit() {
+  if (!validateCurrentStep()) {
+    showStatus(t("requiredFields"), "error");
+    return;
+  }
+  if (!paymentQuote) return;
+
+  isSubmittingForm = true;
+  renderButtons();
+  await handleSuccessfulSubmission(null, { simulatePayment: true });
   isSubmittingForm = false;
   renderButtons();
 }
 
 // Gera o link de pagamento no iPag para Pessoa Física ou Jurídica.
-async function generatePaymentLink() {
+async function generatePaymentLink({ simulatePayment = false } = {}) {
   if (!turnstileToken) {
     showStatus(t("humanVerificationRequired"), "error");
     return null;
@@ -1997,6 +2201,10 @@ async function generatePaymentLink() {
 
   try {
     showStatus(t("generatingPayment"), "");
+    const fullPhone = getFullPhone();
+    const registrationPayload = { ...formData, telefone: fullPhone };
+    delete registrationPayload.telefoneDdi;
+    delete registrationPayload.listaEspera;
     const res = await fetch("/api/payment-link", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -2005,7 +2213,7 @@ async function generatePaymentLink() {
         businessName: formData.tipoPessoa === "PJ" ? formData.razaoSocial : "",
         cpfCnpj: formData.cpf,
         email: formData.email,
-        phone: formData.telefone,
+        phone: fullPhone,
         paymentMethod: formData.formaPagamento,
         expectedAmount: getPaymentAmount(),
         relacao: formData.relacao,
@@ -2020,11 +2228,16 @@ async function generatePaymentLink() {
         estadoCobranca: formData.estadoCobranca,
         paisCobranca: formData.paisCobranca,
         cepCobranca: formData.cepCobranca,
-        registrationPayload: formData,
+        estrangeiro: isForeigner(),
+        simulatePayment: Boolean(simulatePayment),
+        registrationPayload,
         turnstileToken
       })
     });
     const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      console.error("[IPAG ERROR RESPONSE]", res.status, data);
+    }
     const paymentLink = normalizePaymentLink(data.link);
     if (!res.ok || !paymentLink) {
       resetTurnstileWidget();
@@ -2034,11 +2247,15 @@ async function generatePaymentLink() {
         return null;
       }
       const upstreamStatus = Number.isInteger(data.upstreamStatus) ? ` / iPag HTTP ${data.upstreamStatus}` : "";
-      showStatus(`${t("paymentError")} (HTTP ${res.status}${upstreamStatus})`, "error");
+      const detailsMsg = data.upstreamDetails
+        ? (typeof data.upstreamDetails === "object" ? JSON.stringify(data.upstreamDetails) : String(data.upstreamDetails))
+        : (data.error || "");
+      showStatus(`${t("paymentError")} (HTTP ${res.status}${upstreamStatus})${detailsMsg ? `: ${detailsMsg}` : ""}`, "error");
       return null;
     }
     return {
       link: paymentLink,
+      simulated: Boolean(data.simulated),
       reference: data.paymentReference || data.externalCode || "",
       amount: Number(data.amount) || getPaymentAmount()
     };
@@ -2185,7 +2402,7 @@ function startPaymentConfirmation(payButton, reference) {
   startPaymentStatusPolling(reference, payButton);
 }
 
-function showPaymentAwaitingScreen(paymentUrl) {
+function showPaymentAwaitingScreen(paymentUrl, { simulated = false, reference = "", amount = 0 } = {}) {
   const wizardContent = document.getElementById("wizardContent");
 
   if (wizardContent) wizardContent.style.display = "none";
@@ -2203,17 +2420,51 @@ function showPaymentAwaitingScreen(paymentUrl) {
   const restartBtn = refreshedTextWrapper.querySelector(".status-restart-btn");
   refreshedTextWrapper.insertBefore(loader, restartBtn);
 
-  const paymentLink = document.createElement("a");
-  paymentLink.href = paymentUrl;
-  paymentLink.target = "_blank";
-  paymentLink.rel = "noopener noreferrer";
-  paymentLink.className = "primary-btn payment-awaiting-link";
-  paymentLink.innerHTML = `<span class="btn-label">${t("payNow")}</span><span class="btn-icon" aria-hidden="true">↗</span>`;
-  paymentLink.addEventListener("click", (event) => {
-    const opened = openPaymentLink(paymentUrl);
-    if (opened) event.preventDefault();
-  });
-  refreshedTextWrapper.insertBefore(paymentLink, restartBtn);
+  if (simulated && reference) {
+    const confirmSimBtn = document.createElement("button");
+    confirmSimBtn.type = "button";
+    confirmSimBtn.id = "confirmSimulatedPaymentBtn";
+    confirmSimBtn.className = "primary-btn payment-awaiting-link";
+    confirmSimBtn.innerHTML = `<span class="btn-label">Confirmar pagamento simulado (Dev)</span>`;
+    confirmSimBtn.addEventListener("click", async () => {
+      confirmSimBtn.disabled = true;
+      confirmSimBtn.textContent = t("loading");
+      try {
+        const res = await fetch("/api/dev/simulate-payment", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            paymentReference: reference,
+            paymentMethod: formData.formaPagamento || "creditcard",
+            amount
+          })
+        });
+        if (!res.ok) throw new Error("Falha ao confirmar pagamento simulado");
+        stopPaymentStatusPolling();
+        const success = formData.tipoPessoa === "PJ"
+          ? { ...t("submitSuccess"), ...t("companyPaymentSuccess") }
+          : t("submitSuccess");
+        showStatus(success, "success", true);
+      } catch {
+        confirmSimBtn.disabled = false;
+        confirmSimBtn.innerHTML = `<span class="btn-label">Confirmar pagamento simulado (Dev)</span>`;
+        showStatus("Não foi possível confirmar o pagamento simulado.", "error", true);
+      }
+    });
+    refreshedTextWrapper.insertBefore(confirmSimBtn, restartBtn);
+  } else {
+    const paymentLink = document.createElement("a");
+    paymentLink.href = paymentUrl;
+    paymentLink.target = "_blank";
+    paymentLink.rel = "noopener noreferrer";
+    paymentLink.className = "primary-btn payment-awaiting-link";
+    paymentLink.innerHTML = `<span class="btn-label">${t("payNow")}</span><span class="btn-icon" aria-hidden="true">↗</span>`;
+    paymentLink.addEventListener("click", (event) => {
+      const opened = openPaymentLink(paymentUrl);
+      if (opened) event.preventDefault();
+    });
+    refreshedTextWrapper.insertBefore(paymentLink, restartBtn);
+  }
 
   if (formData.tipoPessoa === "PJ") {
     const notice = document.createElement("p");
@@ -2227,9 +2478,15 @@ async function handleRegistrationSubmission(isWaitlist = false) {
   isSubmittingForm = true;
   renderButtons();
 
-  const payload = { ...formData };
+  const effectiveWaitlist = Boolean(isWaitlist) && selectedTurmaHasNoSeats();
+  const payload = { ...formData, telefone: getFullPhone() };
+  delete payload.telefoneDdi;
   if (isDirectRegistration()) payload.cidade = formData.cidadeCobranca;
-  if (isWaitlist) Object.assign(payload, { modulos: [], listaEspera: true });
+  if (effectiveWaitlist) {
+    Object.assign(payload, { modulos: [], listaEspera: true });
+  } else {
+    delete payload.listaEspera;
+  }
   if (isDirectRegistration()) {
     delete payload.formaPagamento;
   }
@@ -2241,7 +2498,7 @@ async function handleRegistrationSubmission(isWaitlist = false) {
     });
     if (!response.ok) throw new Error("Falha ao enviar inscrição");
     waitlistSubmitted = true;
-    showStatus(isWaitlist ? i18n[currentLang].waitingListSuccess : i18n[currentLang].submitSuccess, "success", true);
+    showStatus(effectiveWaitlist ? i18n[currentLang].waitingListSuccess : i18n[currentLang].submitSuccess, "success", true);
   } catch {
     showStatus(t("submitError"), "error");
   } finally {
@@ -2251,11 +2508,11 @@ async function handleRegistrationSubmission(isWaitlist = false) {
 }
 
 // Mantém a etapa de pagamento visível na tela principal após o cadastro.
-async function handleSuccessfulSubmission(paymentWindow = null) {
+async function handleSuccessfulSubmission(paymentWindow = null, { simulatePayment = false } = {}) {
   const wizardContent = document.getElementById("wizardContent");
   const statusMessageWrapper = document.getElementById("statusMessageWrapper");
 
-  const payment = await generatePaymentLink();
+  const payment = await generatePaymentLink({ simulatePayment });
   if (!payment) {
     paymentWindow?.close();
     return;
@@ -2270,16 +2527,20 @@ async function handleSuccessfulSubmission(paymentWindow = null) {
     if (payment) {
       paymentReference = payment.reference;
       const payButton = renderPaymentLinkButton(payment.link, payment.reference, payment.amount);
-      if (paymentWindow && payButton) {
-        const opened = openPaymentLink(payment.link, paymentWindow);
-        if (!opened) {
-          paymentWindow.close();
-        } else {
-          showPaymentAwaitingScreen(payment.link);
-        }
+      if (payment.simulated) {
+        showPaymentAwaitingScreen(payment.link, {
+          simulated: true,
+          reference: payment.reference,
+          amount: payment.amount
+        });
         startPaymentConfirmation(payButton, payment.reference);
-      } else if (paymentWindow) {
-        paymentWindow.close();
+      } else {
+        if (paymentWindow) {
+          const opened = openPaymentLink(payment.link, paymentWindow);
+          if (!opened) paymentWindow.close();
+        }
+        showPaymentAwaitingScreen(payment.link);
+        startPaymentConfirmation(payButton, payment.reference);
       }
     }
 
@@ -2402,20 +2663,54 @@ async function init() {
     if (response.ok) {
       const config = await response.json();
       turnstileSiteKey = String(config.turnstileSiteKey || "").trim();
+      paymentSimulationEnabled = Boolean(config.paymentSimulationEnabled);
     }
   } catch (error) {
     console.error("Erro ao carregar configuração pública:", error);
+  }
+
+  const prefillCode = new URLSearchParams(window.location.search).get("prefill")?.trim();
+  let prefillError = "";
+  if (prefillCode) {
+    try {
+      const prefillRes = await fetch(`/api/prefill?code=${encodeURIComponent(prefillCode)}`, { cache: "no-store" });
+      if (prefillRes.ok) {
+        const prefill = await prefillRes.json();
+        if (prefill.lang && i18n[prefill.lang]) {
+          currentLang = prefill.lang;
+          document.querySelectorAll(".lang-btn").forEach((b) => {
+            b.classList.toggle("active", b.dataset.lang === currentLang);
+            b.setAttribute("aria-pressed", b.dataset.lang === currentLang ? "true" : "false");
+          });
+        }
+        if (prefill.data && typeof prefill.data === "object") {
+          formData = { ...prefill.data };
+          await fetchTurmasData();
+          const steps = getRegistrationSteps();
+          const requestedStep = Number(prefill.step) || 4;
+          currentStep = Math.max(0, Math.min(requestedStep - 1, steps.length - 1));
+        }
+      } else {
+        prefillError = "Link inválido ou expirado. Preencha os dados manualmente.";
+      }
+    } catch {
+      prefillError = "Não foi possível carregar os dados do link. Preencha os dados manualmente.";
+    }
   }
 
   render();
 
   // Oculta o wrapper da mensagem de status na inicialização
   const statusMessageWrapper = document.getElementById("statusMessageWrapper");
-  if (statusMessageWrapper) {
+  if (prefillError) {
+    showStatus(prefillError, "error");
+  } else if (statusMessageWrapper) {
     statusMessageWrapper.style.display = 'none';
   }
   fetchEmpresasData();
-  fetchTurmasData();
+  if (!prefillCode) {
+    fetchTurmasData();
+  }
 
   // Navegação
   document.getElementById("nextBtn")?.addEventListener("click", goNext);
@@ -2458,6 +2753,7 @@ async function init() {
   document.querySelectorAll(".lang-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       currentLang = btn.dataset.lang;
+      formData.estrangeiro = supportsForeignerOption() && currentLang !== "pt";
       document.querySelectorAll(".lang-btn").forEach((b) => {
         b.classList.toggle("active", b.dataset.lang === currentLang);
         b.setAttribute("aria-pressed", b.dataset.lang === currentLang ? "true" : "false");
@@ -2497,9 +2793,9 @@ async function init() {
             ...formData,
             relacao: relType,
             tipoPessoa: isTokenRegistration ? "Enviado corporativo" : relType,
-            listaEspera: false,
             vagasDesejadas: ""
           };
+          delete formData.listaEspera;
           const samples = {
             relacao: relType,
             tipoPessoa: relType,

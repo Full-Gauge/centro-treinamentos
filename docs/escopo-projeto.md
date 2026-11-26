@@ -71,7 +71,7 @@ Pontos principais:
 - preenchimento automático de dados quando o token é válido
 - na etapa 2, Pessoa Jurídica informa razão social, responsável e CNPJ para o iPag; Pessoa Física informa CPF
 - após a escolha da turma, Pessoa Jurídica pode selecionar as vagas desejadas em um combobox; a consulta de disponibilidade será adicionada depois
-- máscara e validação de CPF/CNPJ, telefone e e-mail
+- máscara e validação de CPF/CNPJ (incluindo CNPJ alfanumérico no padrão da Receita Federal), telefone e e-mail; a opção **Estrangeiro** é exibida e aplicada para **Pessoa Jurídica** e **Enviado corporativo** (ocultando-a nos demais perfis); ao trocar o idioma para espanhol ou inglês nesses perfis, o cadastro assume estrangeiro automaticamente; para cadastro estrangeiro (idioma estrangeiro ou português com opção marcada), o campo CPF/CNPJ passa a ser NIF (obrigatório, aceitando números e letras), o campo telefone/whatsapp exibe seletor de **DDI** separado + número livre (concatenados antes do envio), o campo de CEP torna-se Zip Code (não obrigatório), a seleção de Estado brasileiro fica oculta e a etapa de pagamento exibe/aceita apenas a opção Cartão de crédito (`creditcard`)
 - aceite do termo de uso antes do envio
 - validação adicional antes do envio final quando aplicável
 
@@ -221,6 +221,8 @@ A tabela `payment_orders` mantém a reserva/cadastro local e usa `payment_refere
 - `POST /api/payment-link`
 - `POST /api/webhooks/ipag/payment-confirmed`
 - `GET /api/payment-status?reference=...`
+- `POST /api/prefill-link` (autenticada via `x-api-key` / `ADMIN_ACCESS_TOKEN`; grava no `URL_SHORTENER_KV` os dados das etapas anteriores e retorna link `?prefill=...` para abrir direto na etapa configurada, padrão etapa 4)
+- `GET /api/prefill?code=...` (retorna os dados pré-preenchidos salvos no KV para o portal)
 
 O ambiente dev usa o binding D1 `PAYMENTS_DB`. As migrations devem ser aplicadas antes do deploy:
 

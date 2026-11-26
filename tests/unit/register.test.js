@@ -14,7 +14,9 @@ test("register aceita parceiro e enviado corporativo com token sem reserva, mas 
     const env = { url_registro: "https://flow.test/register", API_KEY: "test-api-key", PAYMENTS_DB: {} };
     for (const payload of [
       { relacao: "TOKEN", tipoPessoa: "Enviado corporativo", token: "TOKEN-TEST" },
-      { relacao: "PARCEIRO", tipoPessoa: "PARCEIRO" }
+      { relacao: "PARCEIRO", tipoPessoa: "PARCEIRO" },
+      { relacao: "GERAL", tipoPessoa: "PF", listaEspera: true },
+      { relacao: "GERAL", tipoPessoa: "PJ", listaEspera: true }
     ]) {
       const response = await handleRegisterRequest(new Request("https://app.test/api/register", {
         method: "POST", body: JSON.stringify(payload)
@@ -25,6 +27,7 @@ test("register aceita parceiro e enviado corporativo com token sem reserva, mas 
     for (const payload of [
       { relacao: "GERAL", tipoPessoa: "PF" },
       { relacao: "GERAL", tipoPessoa: "PJ" },
+      { relacao: "GERAL", tipoPessoa: "PF", listaEspera: false },
       { relacao: "TOKEN", tipoPessoa: "Enviado corporativo", token: " " },
       { relacao: "TOKEN", tipoPessoa: "PJ", token: "TOKEN-TEST" }
     ]) {
@@ -33,7 +36,7 @@ test("register aceita parceiro e enviado corporativo com token sem reserva, mas 
       }), env);
       assert.equal(response.status, 400);
     }
-    assert.equal(forwarded.length, 2);
+    assert.equal(forwarded.length, 4);
   } finally {
     globalThis.fetch = originalFetch;
   }

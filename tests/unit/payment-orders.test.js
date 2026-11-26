@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { markPaymentOrderPaid, updatePaymentOrder } from "../../worker/payment-orders.js";
 import { buildIpagCustomer, getPaymentAmount } from "../../worker/worker-ipag.js";
+import { handleSimulatePaymentRequest } from "../../worker/worker-ipag-payment-confirmed.js";
 import { taxSimulation } from "../fixtures/impostos.js";
 import { buildPaymentLinkCreatedPayload } from "../../worker/power-automate.js";
 
@@ -29,6 +30,65 @@ test("buildIpagCustomer envia o endereco para o link e para o checkout", () => {
 
   assert.deepEqual(customer.address, address);
   assert.deepEqual(customer.billing_address, address);
+});
+
+test("buildIpagCustomer envia tax_id para estrangeiro em vez de cpf_cnpj", () => {
+  const address = {
+    street: "1234 Example Ave",
+    number: "1234",
+    district: "Exterior",
+    complement: "",
+    city: "Texas",
+    state: "EX",
+    country: "US",
+    zipcode: "78701"
+  };
+
+  const customer = buildIpagCustomer({
+    name: "Northstar LLC",
+    businessName: "",
+    taxReceipt: "00-0000000",
+    email: "teste@example.com",
+    phone: "12025550147",
+    personType: "PF",
+    billingAddress: address,
+    isForeigner: true
+  });
+
+  assert.equal(customer.tax_id, "00-0000000");
+  assert.equal(customer.cpf_cnpj, undefined);
+  assert.equal(customer.address.city, "Texas");
+  assert.equal(customer.address.zipcode, undefined);
+});
+
+test("buildIpagCustomer omite phone e zipcode estrangeiros fora do padrao BR para evitar 406 no iPag", () => {
+  const address = {
+    street: "Rua de Santa Catarina",
+    number: "412",
+    district: "Exterior",
+    complement: "3º Esq",
+    city: "Porto",
+    state: "EX",
+    country: "PT",
+    zipcode: "4000-442"
+  };
+
+  const customer = buildIpagCustomer({
+    name: "Alejandro Javier Morales Vega",
+    businessName: "",
+    taxReceipt: "284591730",
+    email: "alejandro@example.com",
+    phone: "351912345678",
+    personType: "PF",
+    billingAddress: address,
+    isForeigner: true
+  });
+
+  assert.equal(customer.tax_id, "284591730");
+  assert.equal(customer.phone, undefined);
+  assert.equal(customer.address.zipcode, undefined);
+  assert.equal(customer.address.country, "PT");
+  assert.equal(customer.address.city, "Porto");
 });
 
 test("getPaymentAmount usa o líquido da simulação para PF, PJ e Canoas", () => {
@@ -108,4 +168,16 @@ test("markPaymentOrderPaid atualiza a reserva pela referência do link", async (
   assert.match(db.calls[0].sql, /UPDATE payment_orders/);
   assert.deepEqual(db.calls[0].values.slice(0, 3), ["paid", "TX-001", "ORDER-001"]);
   assert.equal(db.calls[0].values.at(-1), "LINK-001");
+});
+
+test("handleSimulatePaymentRequest exige ENABLE_PAYMENT_SIMULATION=true", async () => {
+  const response = await handleSimulatePaymentRequest(
+    new Request("https://app.test/api/dev/simulate-payment", {
+      method: "POST",
+      body: JSON.stringify({ paymentReference: "FG-SIM-001" })
+    }),
+    {}
+  );
+
+  assert.equal(response.status, 403);
 });

@@ -26,9 +26,14 @@ export async function handleRegisterRequest(request, env, ctx) {
   try {
     const formData = await request.json();
     const paymentReference = String(formData.paymentReference || "").trim();
+    const isWaitlist = formData.listaEspera === true;
+    if (!isWaitlist) {
+      delete formData.listaEspera;
+    }
     const isDirectRegistration = formData.relacao === "PARCEIRO"
       || (formData.relacao === "TOKEN" && formData.tipoPessoa === "Enviado corporativo"
-        && typeof formData.token === "string" && formData.token.trim());
+        && typeof formData.token === "string" && formData.token.trim())
+      || isWaitlist;
     if (env.PAYMENTS_DB && !paymentReference && !isDirectRegistration) {
       return new Response(JSON.stringify({ error: "paymentReference é obrigatório." }), {
         status: 400,

@@ -45,16 +45,29 @@ function defaultExpiresAt(days) {
 }
 
 function getBillingAddress(body) {
+  const isForeigner = Boolean(
+    body.tipoPessoa === "PJ"
+    && (body.estrangeiro || body.registrationPayload?.estrangeiro || (body.paisCobranca && body.paisCobranca !== "BR"))
+  );
+  const state = String(body.estadoCobranca || "").trim().toUpperCase().replace(/[^A-Z]/g, "").slice(0, 2);
+  const district = String(body.bairroCobranca || "").trim();
   const address = {
     street: String(body.enderecoCobranca || "").trim(),
     number: String(body.numeroEnderecoCobranca || "").trim(),
-    district: String(body.bairroCobranca || "").trim(),
+    district: district || (isForeigner ? "Exterior" : ""),
     complement: String(body.complementoCobranca || "").trim(),
     city: String(body.cidadeCobranca || "").trim(),
-    state: String(body.estadoCobranca || "").trim().toUpperCase().replace(/[^A-Z]/g, "").slice(0, 2),
-    country: String(body.paisCobranca || "BR").trim().toUpperCase().slice(0, 2),
-    zipcode: String(body.cepCobranca || "").replace(/\D/g, "").slice(0, 8)
+    state: state || (isForeigner ? "EX" : ""),
+    country: String(body.paisCobranca || (isForeigner ? "EX" : "BR")).trim().toUpperCase().slice(0, 2),
+    zipcode: isForeigner
+      ? String(body.cepCobranca || "").trim().slice(0, 16)
+      : String(body.cepCobranca || "").replace(/\D/g, "").slice(0, 8)
   };
+
+  if (isForeigner) {
+    const isValid = Boolean(address.city && address.country.length === 2);
+    return isValid ? address : null;
+  }
 
   const isValid =
     address.street &&
@@ -79,18 +92,26 @@ export function buildIpagCustomer({
   email,
   phone,
   personType,
-  billingAddress
+  billingAddress,
+  isForeigner = false
 }) {
+  const isForeign = Boolean(isForeigner);
+  const ipagAddress = billingAddress ? { ...billingAddress } : undefined;
+  if (isForeign && ipagAddress && !/^\d{5}-?\d{3}$/.test(String(ipagAddress.zipcode || ""))) {
+    delete ipagAddress.zipcode;
+  }
+  const normalizedPhone = String(phone || "").trim();
+  const includePhone = !isForeign || /^\d{10,11}$/.test(normalizedPhone);
   return {
     name,
     ...(personType === "PJ" ? { business_name: businessName } : {}),
-    cpf_cnpj: taxReceipt,
+    ...(isForeign ? { tax_id: taxReceipt } : { cpf_cnpj: taxReceipt }),
     email,
-    phone,
+    ...(includePhone ? { phone: normalizedPhone } : {}),
     // Payment Links document customer.address, while the hosted checkout
     // exposes the same data as attributes.billing_address.
-    address: billingAddress,
-    billing_address: billingAddress
+    address: ipagAddress,
+    billing_address: ipagAddress
   };
 }
 
@@ -121,6 +142,10 @@ export async function handlePaymentLinkRequest(request, env, ctx) {
 
   try {
     const body = await request.json();
+    const simulatePayment = Boolean(body.simulatePayment);
+    if (simulatePayment && env.ENABLE_PAYMENT_SIMULATION !== "true") {
+      return jsonResponse({ error: "Simulação de pagamento não está habilitada neste ambiente." }, 403);
+    }
     const turnstile = await verifyTurnstileToken(
       request,
       body.turnstileToken,
@@ -147,15 +172,26 @@ export async function handlePaymentLinkRequest(request, env, ctx) {
     }
     const description =
       body.description || env.IPAG_DEFAULT_DESCRIPTION || "Inscrição - Centro de Treinamentos Full Gauge";
-    const paymentMethod = normalizePaymentMethod(body.paymentMethod ?? body.formaPagamento);
+    const isForeigner = Boolean(
+      body.tipoPessoa === "PJ"
+      && (body.estrangeiro || body.registrationPayload?.estrangeiro || (body.paisCobranca && body.paisCobranca !== "BR"))
+    );
+    const paymentMethod = isForeigner
+      ? "creditcard"
+      : normalizePaymentMethod(body.paymentMethod ?? body.formaPagamento);
     const externalCode = `FG-${crypto.randomUUID()}`;
     const expiresAt = body.expiresAt || defaultExpiresAt(Number(env.IPAG_LINK_EXPIRES_DAYS || 7));
 
     const parsedAmount = Number(amount);
     const email = String(body.email || "").trim();
-    const phone = String(body.phone ?? "").replace(/\D/g, "");
+    const rawPhone = String(body.phone ?? "").trim();
+    const phoneDigits = rawPhone.replace(/\D/g, "");
+    const phone = isForeigner
+      ? (phoneDigits.length >= 7 ? phoneDigits.slice(0, 16) : rawPhone.slice(0, 16))
+      : phoneDigits;
+    const isPhoneValid = isForeigner ? rawPhone.length >= 3 : (phoneDigits.length >= 10 && phoneDigits.length <= 11);
     const billingAddress = getBillingAddress(body);
-    if (!name || !taxReceipt || amount === null || !Number.isFinite(parsedAmount) || !email.includes("@") || phone.length < 10 || !billingAddress || (body.tipoPessoa === "PJ" && !businessName)) {
+    if (!name || !taxReceipt || amount === null || !Number.isFinite(parsedAmount) || !email.includes("@") || !isPhoneValid || !billingAddress || (body.tipoPessoa === "PJ" && !businessName)) {
       return jsonResponse(
         { error: "Preencha nome, CPF/CNPJ, e-mail, telefone e endereço de cobrança válidos." },
         400
@@ -175,7 +211,8 @@ export async function handlePaymentLinkRequest(request, env, ctx) {
         email,
         phone,
         personType: body.tipoPessoa,
-        billingAddress
+        billingAddress,
+        isForeigner
       }),
       checkout_settings: {
         payment_method: paymentMethod
@@ -210,6 +247,48 @@ export async function handlePaymentLinkRequest(request, env, ctx) {
       return jsonResponse({ error: "Não foi possível criar a reserva local." }, 503);
     }
 
+    if (simulatePayment) {
+      const simulatedUuid = crypto.randomUUID();
+      const simulatedOrderId = `SIM-${externalCode.slice(3, 15).toUpperCase()}`;
+      const simulatedLink = new URL(`/?simulatedPayment=${encodeURIComponent(externalCode)}`, request.url).toString();
+      await updatePaymentOrder(env, externalCode, {
+        status: "pending_payment",
+        payment_reference: externalCode,
+        ipag_uuid: simulatedUuid,
+        order_id: simulatedOrderId
+      });
+
+      const notificationPayload = buildPaymentLinkCreatedPayload({
+        paymentReference: externalCode,
+        link: simulatedLink,
+        uuid: simulatedUuid,
+        orderId: simulatedOrderId,
+        name,
+        email,
+        amount,
+        classId: body.turmas,
+        desiredSlots: body.vagasDesejadas
+      });
+      const forwardPromise = forwardPaymentLinkCreated(env, notificationPayload).catch((error) => {
+        console.error(`[IPAG] Failed to forward simulated payment_link.created error=${error?.message || "network error"}`);
+      });
+      if (ctx && typeof ctx.waitUntil === "function") {
+        ctx.waitUntil(forwardPromise);
+      } else {
+        await forwardPromise;
+      }
+
+      return jsonResponse({
+        success: true,
+        simulated: true,
+        link: simulatedLink,
+        paymentReference: externalCode,
+        externalCode,
+        amount,
+        expiresAt
+      });
+    }
+
     const upstream = await fetch(`${baseUrl}/service/v2/payment_links`, {
       method: "POST",
       headers: {
@@ -228,13 +307,15 @@ export async function handlePaymentLinkRequest(request, env, ctx) {
     }
 
     if (!upstream.ok) {
+      console.error(`[IPAG] Upstream error status=${upstream.status} raw=${raw}`);
       await updatePaymentOrder(env, externalCode, { status: "link_failed" }).catch((error) => {
         console.error(`[IPAG] Failed to update payment order status error=${error?.message || "database error"}`);
       });
       return jsonResponse(
         {
           error: "Falha ao gerar o link de pagamento no iPag.",
-          upstreamStatus: upstream.status
+          upstreamStatus: upstream.status,
+          upstreamDetails: data?.data || data?.errors || data?.message || data?.error || raw
         },
         upstream.status
       );

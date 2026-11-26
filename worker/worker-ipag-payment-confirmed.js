@@ -360,3 +360,94 @@ export async function handleIpagPaymentConfirmed(request, env, ctx) {
     forwarded: Boolean(powerAutomateUrl && env.POWER_AUTOMATE_WEBHOOK_TOKEN && env.API_KEY)
   });
 }
+
+export async function handleSimulatePaymentRequest(request, env, ctx) {
+  if (env.ENABLE_PAYMENT_SIMULATION !== "true") {
+    return jsonResponse({ error: "Simulação de pagamento não está habilitada neste ambiente." }, 403);
+  }
+
+  if (request.method !== "POST") {
+    return jsonResponse({ error: "Método não permitido. Use POST." }, 405);
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ error: "Payload inválido." }, 400);
+  }
+
+  const paymentReference = String(body.paymentReference || "").trim();
+  if (!paymentReference) {
+    return jsonResponse({ error: "paymentReference é obrigatório." }, 400);
+  }
+
+  const paymentOrder = await getPaymentOrderByReference(env, paymentReference);
+  if (!paymentOrder) {
+    return jsonResponse({ error: "Pedido não encontrado." }, 404);
+  }
+
+  const capturedAt = new Date().toISOString();
+  const transactionUuid = `sim-tx-${crypto.randomUUID()}`;
+  const details = {
+    transactionUuid,
+    transactionId: transactionUuid,
+    customerName: paymentOrder.name,
+    customerEmail: paymentOrder.email,
+    orderId: paymentOrder.order_id || paymentReference,
+    amount: Number(body.amount) || 0,
+    status: "captured",
+    paymentMethod: String(body.paymentMethod || "creditcard").trim(),
+    installments: 1,
+    capturedAt,
+    acquirer: "simulated",
+    paymentLinkExternalCode: paymentReference
+  };
+
+  await markPaymentOrderPaid(env, paymentReference, details);
+
+  if (env.URL_SHORTENER_KV) {
+    await env.URL_SHORTENER_KV.put(
+      `ipag-payment:${paymentReference}`,
+      JSON.stringify({
+        paid: true,
+        simulated: true,
+        orderId: details.orderId,
+        transactionUuid,
+        paymentReference,
+        confirmedAt: capturedAt
+      }),
+      { expirationTtl: 60 * 60 * 24 * 7 }
+    );
+  }
+
+  const powerAutomateUrl = String(env.POWER_AUTOMATE_PAYMENT_CONFIRMATION_URL || "").trim();
+  let forwarded = false;
+  if (powerAutomateUrl && env.POWER_AUTOMATE_WEBHOOK_TOKEN && env.API_KEY) {
+    const authHeaders = requirePowerAutomateHeaders(env);
+    if (!authHeaders.error) {
+      const forwardedHeaders = new Headers(authHeaders.headers);
+      forwardedHeaders.set("Content-Type", "application/json");
+      forwardedHeaders.set("X-CT-Source", "ipag-webhook-simulated");
+      forwardedHeaders.set("X-CT-Webhook-Token", env.POWER_AUTOMATE_WEBHOOK_TOKEN);
+      const forwardPromise = fetch(powerAutomateUrl, {
+        method: "POST",
+        headers: forwardedHeaders,
+        body: JSON.stringify(getPowerAutomatePayload(details, paymentOrder))
+      }).catch((error) => {
+        console.error(`[IPAG] Failed to forward simulated payment.captured error=${error?.message || "network error"}`);
+      });
+      if (ctx?.waitUntil) ctx.waitUntil(forwardPromise);
+      else await forwardPromise;
+      forwarded = true;
+    }
+  }
+
+  return jsonResponse({
+    success: true,
+    simulated: true,
+    status: "paid",
+    paymentReference,
+    forwarded
+  });
+}
