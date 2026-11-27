@@ -404,12 +404,13 @@ export async function handleSimulatePaymentRequest(request, env, ctx) {
     paymentLinkExternalCode: paymentReference
   };
 
-  await markPaymentOrderPaid(env, paymentReference, details);
+  await markPaymentOrderPaid(env, details);
 
   if (env.URL_SHORTENER_KV) {
     await env.URL_SHORTENER_KV.put(
       `ipag-payment:${paymentReference}`,
       JSON.stringify({
+        status: "confirmed",
         paid: true,
         simulated: true,
         orderId: details.orderId,

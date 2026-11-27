@@ -13,8 +13,10 @@ export async function handleImpostosRequest(request, env) {
   const cnpj = url.searchParams.get("cnpj")?.trim() || "";
   const cpf = url.searchParams.get("cpf")?.trim() || "";
   const municipio = url.searchParams.get("municipio")?.trim() || "";
+  const pais = url.searchParams.get("pais")?.trim() || "";
+  const estrangeiro = url.searchParams.get("estrangeiro") === "true";
 
-  return getImpostosResponse(cursoId, env, { tipoPessoa, cnpj, cpf, municipio });
+  return getImpostosResponse(cursoId, env, { tipoPessoa, cnpj, cpf, municipio, pais, estrangeiro });
 }
 
 export async function getImpostosResponse(cursoId, env, options = {}) {
@@ -43,6 +45,8 @@ export async function getImpostosResponse(cursoId, env, options = {}) {
       if (options.cpf) body.cpf = options.cpf;
     }
     if (options.municipio) body.municipio = options.municipio;
+    if (options.pais) body.pais = options.pais;
+    body.estrangeiro = Boolean(options.estrangeiro);
 
     const response = await fetch(target, {
       method: "POST",

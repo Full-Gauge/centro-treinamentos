@@ -118,13 +118,49 @@ test("monta evento de link criado com idempotência local", () => {
     email: "teste@example.com",
     amount: "2000.00",
     classId: "TURMA-001",
-    desiredSlots: "2"
+    desiredSlots: "2",
+    personType: "PJ",
+    paymentMethod: "pix",
+    billingAddress: {
+      street: "Rua Teste",
+      number: "100",
+      district: "Centro",
+      complement: "Sala 1",
+      city: "Canoas",
+      state: "RS",
+      country: "BR",
+      zipcode: "92010000"
+    },
+    registrationPayload: {
+      nome: "Pessoa Teste",
+      relacao: "Colaborador",
+      tipoPessoa: "PJ",
+      cnpj: "11222333000181",
+      razaoSocial: "Empresa Teste Ltda",
+      turmas: "TURMA-001",
+      vagasDesejadas: 2
+    }
   });
 
   assert.equal(payload.event, "payment_link.created");
   assert.equal(payload.event_id, "payment_link.created:FG-001");
+  assert.equal(payload.paymentReference, "FG-001");
+  assert.equal(payload.payment_reference, "FG-001");
   assert.equal(payload.amount, 2000);
   assert.equal(payload.desired_slots, 2);
+  assert.equal(payload.tipoPessoa, "PJ");
+  assert.equal(payload.payment_method, "pix");
+  assert.equal(payload.relacao, "Colaborador");
+  assert.equal(payload.cnpj, "11222333000181");
+  assert.equal(payload.razaoSocial, "Empresa Teste Ltda");
+  assert.equal(payload.enderecoCobranca, "Rua Teste");
+  assert.equal(payload.numeroEnderecoCobranca, "100");
+  assert.equal(payload.bairroCobranca, "Centro");
+  assert.equal(payload.complementoCobranca, "Sala 1");
+  assert.equal(payload.cidadeCobranca, "Canoas");
+  assert.equal(payload.estadoCobranca, "RS");
+  assert.equal(payload.paisCobranca, "BR");
+  assert.equal(payload.cepCobranca, "92010000");
 });
 
 function createDatabaseSpy() {

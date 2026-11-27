@@ -158,9 +158,15 @@ export async function handlePaymentLinkRequest(request, env, ctx) {
     const businessName = String(body.businessName ?? body.razaoSocial ?? "").trim();
     const taxReceipt = String(body.cpfCnpj ?? body.cpf ?? body.tax_receipt ?? "").trim();
     // shortcut: curso fixo TREIN-0001, substituir pelo curso da turma quando houver esse vínculo.
+    const isForeigner = Boolean(
+      body.tipoPessoa === "PJ"
+      && (body.estrangeiro || body.registrationPayload?.estrangeiro || (body.paisCobranca && body.paisCobranca !== "BR"))
+    );
     const simulationOptions = {
       tipoPessoa: body.tipoPessoa,
       municipio: String(body.cidadeCobranca || body.cidade || "").trim(),
+      pais: String(body.paisCobranca || (isForeigner ? "" : "BR")).trim().toUpperCase(),
+      estrangeiro: isForeigner,
       ...(body.tipoPessoa === "PJ" ? { cnpj: taxReceipt } : { cpf: taxReceipt })
     };
     const simulationResponse = await getImpostosResponse("TREIN-0001", env, simulationOptions);
@@ -172,10 +178,6 @@ export async function handlePaymentLinkRequest(request, env, ctx) {
     }
     const description =
       body.description || env.IPAG_DEFAULT_DESCRIPTION || "Inscrição - Centro de Treinamentos Full Gauge";
-    const isForeigner = Boolean(
-      body.tipoPessoa === "PJ"
-      && (body.estrangeiro || body.registrationPayload?.estrangeiro || (body.paisCobranca && body.paisCobranca !== "BR"))
-    );
     const paymentMethod = isForeigner
       ? "creditcard"
       : normalizePaymentMethod(body.paymentMethod ?? body.formaPagamento);
@@ -267,7 +269,11 @@ export async function handlePaymentLinkRequest(request, env, ctx) {
         email,
         amount,
         classId: body.turmas,
-        desiredSlots: body.vagasDesejadas
+        desiredSlots: body.vagasDesejadas,
+        personType: body.tipoPessoa,
+        paymentMethod,
+        billingAddress,
+        registrationPayload: body.registrationPayload || {}
       });
       const forwardPromise = forwardPaymentLinkCreated(env, notificationPayload).catch((error) => {
         console.error(`[IPAG] Failed to forward simulated payment_link.created error=${error?.message || "network error"}`);
@@ -341,7 +347,11 @@ export async function handlePaymentLinkRequest(request, env, ctx) {
         email,
         amount: attributes.amount ?? amount,
         classId: body.turmas,
-        desiredSlots: body.vagasDesejadas
+        desiredSlots: body.vagasDesejadas,
+        personType: body.tipoPessoa,
+        paymentMethod,
+        billingAddress,
+        registrationPayload: body.registrationPayload || {}
       });
       const notification = forwardPaymentLinkCreated(env, notificationPayload).catch((error) => {
         console.error(`[POWER_AUTOMATE] Failed to send payment_link.created error=${error?.message || "network error"}`);

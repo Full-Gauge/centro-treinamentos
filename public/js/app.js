@@ -49,7 +49,7 @@ const i18n = {
     },
     paymentAwaiting: {
       title: "Aguardando pagamento",
-      message: "Conclua o pagamento no iPag. O cadastro será enviado somente após a confirmação do pagamento.",
+      message: "Seu link de pagamento foi gerado com sucesso e sua pré-reserva foi registrada.\nVocê pode realizar o pagamento dentro do prazo de 3 dias, ou clique no botão abaixo para pagar agora:",
       icon: '<svg viewBox="0 0 24 24"><path d="M12 8v4l2.5 2.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0"></path></svg>'
     },
     paymentWaiting: "Aguardando a confirmação do pagamento pelo iPag...",
@@ -78,6 +78,7 @@ const i18n = {
     availabilityUnknown: "Disponibilidade sob consulta",
     waitingListPrompt: "Esta turma está sem vagas. Deseja entrar na lista de espera?",
     waitingListSelected: "Você será incluído na lista de espera e não precisará realizar pagamento.",
+    waitingListPjNotice: "Para Pessoa Jurídica, será aberta apenas 1 vaga na lista de espera.",
     waitingListRequired: "Escolha a lista de espera para continuar com uma turma sem vagas.",
     noAvailableClasses: "Nenhuma turma com vagas disponíveis.",
     waitingListSuccess: {
@@ -98,7 +99,7 @@ const i18n = {
     termsLinkMobileLabel: "Baixar Termos de Uso",
     partnerClassLocked: "Turma vinculada ao token informado.",
     payNow: "Pagar agora",
-    generatingPayment: "Gerando link de pagamento...",
+    generatingPayment: "Gerando pedido...",
     paymentError: "Não foi possível gerar o link de pagamento. Tente novamente.",
     humanVerificationRequired: "Confirme que você é humano para continuar.",
     paymentPending: "Clique no botão abaixo para abrir o pagamento. O cadastro será enviado após a confirmação.",
@@ -158,7 +159,7 @@ const i18n = {
     },
     paymentAwaiting: {
       title: "Waiting for payment",
-      message: "Complete the payment on iPag. The registration will be sent only after payment confirmation.",
+      message: "Your payment link was generated successfully and your pre-reservation has been registered.\nYou can complete the payment within 3 days, or click the button below to pay now:",
       icon: '<svg viewBox="0 0 24 24"><path d="M12 8v4l2.5 2.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0"></path></svg>'
     },
     paymentWaiting: "Waiting for payment confirmation from iPag...",
@@ -187,6 +188,7 @@ const i18n = {
     availabilityUnknown: "Availability on request",
     waitingListPrompt: "This class has no available seats. Would you like to join the waiting list?",
     waitingListSelected: "You will be added to the waiting list and will not need to make a payment.",
+    waitingListPjNotice: "For Legal Entities, only 1 seat will be opened on the waiting list.",
     waitingListRequired: "Choose the waiting list option to continue with a class that has no available seats.",
     noAvailableClasses: "No class with available seats.",
     waitingListSuccess: {
@@ -207,7 +209,7 @@ const i18n = {
     termsLinkMobileLabel: "Download Terms of Use",
     partnerClassLocked: "Class linked to the provided token.",
     payNow: "Pay now",
-    generatingPayment: "Generating payment link...",
+    generatingPayment: "Generating order...",
     paymentError: "Could not generate the payment link. Please try again.",
     humanVerificationRequired: "Please confirm that you are human to continue.",
     paymentPending: "Click the button below to open the payment. The registration will be sent after confirmation.",
@@ -267,7 +269,7 @@ const i18n = {
     },
     paymentAwaiting: {
       title: "Esperando el pago",
-      message: "Completa el pago en iPag. El registro se enviará solo después de confirmar el pago.",
+      message: "Tu enlace de pago se generó con éxito y tu prerreserva fue registrada.\nPuedes realizar el pago dentro del plazo de 3 días, o haz clic en el botón de abajo para pagar ahora:",
       icon: '<svg viewBox="0 0 24 24"><path d="M12 8v4l2.5 2.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0"></path></svg>'
     },
     paymentWaiting: "Esperando la confirmación del pago por iPag...",
@@ -296,6 +298,7 @@ const i18n = {
     availabilityUnknown: "Disponibilidad bajo consulta",
     waitingListPrompt: "Esta clase no tiene cupos disponibles. ¿Desea entrar en la lista de espera?",
     waitingListSelected: "Será incluido en la lista de espera y no necesitará realizar el pago.",
+    waitingListPjNotice: "Para Persona Jurídica, se abrirá solo 1 cupo en la lista de espera.",
     waitingListRequired: "Seleccione la lista de espera para continuar con una clase sin cupos.",
     noAvailableClasses: "No hay clases con cupos disponibles.",
     waitingListSuccess: {
@@ -316,7 +319,7 @@ const i18n = {
     termsLinkMobileLabel: "Descargar Términos de Uso",
     partnerClassLocked: "Clase vinculada al token informado.",
     payNow: "Pagar ahora",
-    generatingPayment: "Generando enlace de pago...",
+    generatingPayment: "Generando pedido...",
     paymentError: "No se pudo generar el enlace de pago. Inténtelo de nuevo.",
     humanVerificationRequired: "Confirma que eres una persona para continuar.",
     paymentPending: "Haz clic en el botón para abrir el pago. El registro se enviará después de la confirmación.",
@@ -796,6 +799,10 @@ async function loadPaymentTaxes() {
     }
     const municipio = String(formData.cidadeCobranca || formData.cidade || "").trim();
     if (municipio) params.set("municipio", municipio);
+    const foreigner = isForeigner();
+    const pais = String(formData.paisCobranca || (foreigner ? "" : "BR")).trim().toUpperCase();
+    if (pais) params.set("pais", pais);
+    params.set("estrangeiro", String(Boolean(foreigner)));
 
     const response = await fetch(`/api/impostos?${params}`, { cache: "no-store" });
     if (!response.ok) {
@@ -1372,9 +1379,6 @@ function renderFields() {
 
         const placeholder = isLoading ? t("loading") : t("selectOption");
         let selectOptions = f.options || [];
-        if (f.id === "turmas" && formData.tipoPessoa === "PJ") {
-          selectOptions = selectOptions.filter((option) => typeof option === "object" && Number(option.availableSlots) > 0);
-        }
         if (f.id === "vagasDesejadas" && formData.tipoPessoa === "PJ" && formData.turmas) {
           const selectedClass = (STEPS.find((step) => step.fields.some((item) => item.id === "turmas"))?.fields.find((item) => item.id === "turmas")?.options || [])
             .find((option) => typeof option === "object" && option.value === formData.turmas);
@@ -1413,6 +1417,7 @@ function renderFields() {
                 <span>${t("waitingListPrompt")}</span>
               </label>
               <p class="helper waiting-list-note">${t("waitingListSelected")}</p>
+              ${formData.tipoPessoa === "PJ" ? `<p class="helper waiting-list-note waiting-list-pj-note" id="waiting-list-pj-note">${t("waitingListPjNotice")}</p>` : ""}
             </div>`
           : "";
         return `<div class="field-wrap ${fullClass} ${isLoading ? 'loading-select' : ''} ${isLocked ? 'field-wrap--locked' : ''}">
@@ -1684,6 +1689,11 @@ function renderFields() {
 
   document.getElementById("listaEspera")?.addEventListener("change", (event) => {
     formData.listaEspera = event.target.checked;
+    if (event.target.checked && formData.tipoPessoa === "PJ") {
+      formData.vagasDesejadas = "1";
+    } else if (!event.target.checked) {
+      formData.vagasDesejadas = "";
+    }
     document.getElementById("waiting-list-card")?.classList.toggle("waiting-list-card--selected", event.target.checked);
   });
 
@@ -2069,7 +2079,7 @@ function showStatus(messageData, type = "", isPermanent = false) {
         <div class="status-icon-wrapper">${messageData.icon}</div>
         <div class="status-text-wrapper">
           <h3 class="status-title">${messageData.title}</h3>
-          <p class="status-description">${messageData.message}</p>
+          <p class="status-description">${lineBreaksToHtml(messageData.message)}</p>
           ${isPermanent ? `<button id="startNewRegistrationBtn" class="primary-btn status-restart-btn" style="margin-top: 1rem;"><span class="btn-label">${t("startNewRegistration")}</span><span class="btn-icon" aria-hidden="true">↻</span></button>` : ''}
         </div>
       </div>
@@ -2355,7 +2365,7 @@ function updatePaymentWaitingStatus(payButton) {
   const hint = document.querySelector("#statusMessage .payment-waiting-hint");
 
   if (title) title.textContent = t("paymentAwaiting").title;
-  if (description) description.textContent = t("paymentAwaiting").message;
+  if (description) description.innerHTML = lineBreaksToHtml(t("paymentAwaiting").message);
   if (hint) hint.textContent = t("paymentWaiting");
   if (payButton) {
     payButton.style.pointerEvents = "none";
@@ -2484,6 +2494,9 @@ async function handleRegistrationSubmission(isWaitlist = false) {
   if (isDirectRegistration()) payload.cidade = formData.cidadeCobranca;
   if (effectiveWaitlist) {
     Object.assign(payload, { modulos: [], listaEspera: true });
+    if (formData.tipoPessoa === "PJ") {
+      payload.vagasDesejadas = "1";
+    }
   } else {
     delete payload.listaEspera;
   }

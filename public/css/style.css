@@ -1422,6 +1422,8 @@ body[data-theme="dark"] .status-message.error {
   border-color: color-mix(in srgb, #d18a00 55%, var(--line-200));
   background: transparent;
   color: var(--ink-900);
+  font-size: 0.96rem;
+  line-height: 1.35;
 }
 
 .waiting-list-card--selected {
@@ -1435,8 +1437,15 @@ body[data-theme="dark"] .status-message.error {
 }
 
 .waiting-list-note {
-  margin: 0.45rem 0 0;
+  margin: 0.55rem 0 0;
   padding-left: 1.85rem;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--ink-700);
+}
+
+.waiting-list-pj-note {
+  font-weight: 600;
 }
 
 body[data-theme="dark"] .turma-availability-panel--empty {

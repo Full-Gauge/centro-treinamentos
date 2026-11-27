@@ -16,7 +16,9 @@ test("iPag consulta preço no servidor e recusa valor divergente antes de criar 
         dataCalculo: "2026-10-30",
         tipoPessoa: "PF",
         cpf: "test",
-        municipio: "Canoas"
+        municipio: "Canoas",
+        pais: "BR",
+        estrangeiro: false
       });
       if (unavailable) return new Response(null, { status: 503 });
       return Response.json(taxSimulation("TREIN-0001", "2026-10-30"));

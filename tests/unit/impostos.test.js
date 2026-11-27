@@ -11,7 +11,7 @@ test("impostos usa turma, data atual de São Paulo e token do webhook somente no
   t.mock.method(globalThis, "fetch", async (url, options) => {
     assert.equal(url.searchParams.has("cursoId"), false);
     assert.equal(url.searchParams.has("dataCalculo"), false);
-    assert.deepEqual(JSON.parse(options.body), { cursoId: "TURMA-001", dataCalculo: "2026-10-29" });
+    assert.deepEqual(JSON.parse(options.body), { cursoId: "TURMA-001", dataCalculo: "2026-10-29", estrangeiro: false });
     assert.equal(url.searchParams.get("sig"), "test");
     assert.equal(options.method, "POST");
     assert.equal(options.headers["Content-Type"], "application/json");
@@ -33,14 +33,37 @@ test("impostos envia tipoPessoa, cnpj e municipio para PJ ao upstream", async (t
       dataCalculo: "2026-11-06",
       tipoPessoa: "PJ",
       cnpj: "88.955.240/0001-05",
-      municipio: "Canoas"
+      municipio: "Canoas",
+      pais: "BR",
+      estrangeiro: false
     });
     return Response.json(taxSimulation("TREIN-0001", "2026-11-06"));
   });
   const pjRequest = new Request(
-    "https://app.test/api/impostos?cursoId=TREIN-0001&tipoPessoa=PJ&cnpj=88.955.240%2F0001-05&municipio=Canoas"
+    "https://app.test/api/impostos?cursoId=TREIN-0001&tipoPessoa=PJ&cnpj=88.955.240%2F0001-05&municipio=Canoas&pais=BR&estrangeiro=false"
   );
   const response = await handleImpostosRequest(pjRequest, env);
+  assert.equal(response.status, 200);
+});
+
+test("impostos envia pais e estrangeiro=true para PJ estrangeiro ao upstream", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-11-06T12:00:00Z") });
+  t.mock.method(globalThis, "fetch", async (_url, options) => {
+    assert.deepEqual(JSON.parse(options.body), {
+      cursoId: "TREIN-0001",
+      dataCalculo: "2026-11-06",
+      tipoPessoa: "PJ",
+      cnpj: "US123456789",
+      municipio: "Miami",
+      pais: "US",
+      estrangeiro: true
+    });
+    return Response.json(taxSimulation("TREIN-0001", "2026-11-06"));
+  });
+  const foreignRequest = new Request(
+    "https://app.test/api/impostos?cursoId=TREIN-0001&tipoPessoa=PJ&cnpj=US123456789&municipio=Miami&pais=US&estrangeiro=true"
+  );
+  const response = await handleImpostosRequest(foreignRequest, env);
   assert.equal(response.status, 200);
 });
 
@@ -52,12 +75,14 @@ test("impostos envia tipoPessoa, cpf e municipio para PF ao upstream", async (t)
       dataCalculo: "2026-11-06",
       tipoPessoa: "PF",
       cpf: "956.863.230-11",
-      municipio: "Canoas"
+      municipio: "Canoas",
+      pais: "BR",
+      estrangeiro: false
     });
     return Response.json(taxSimulation("TREIN-0001", "2026-11-06"));
   });
   const pfRequest = new Request(
-    "https://app.test/api/impostos?cursoId=TREIN-0001&tipoPessoa=PF&cpf=956.863.230-11&municipio=Canoas"
+    "https://app.test/api/impostos?cursoId=TREIN-0001&tipoPessoa=PF&cpf=956.863.230-11&municipio=Canoas&pais=BR&estrangeiro=false"
   );
   const response = await handleImpostosRequest(pfRequest, env);
   assert.equal(response.status, 200);

@@ -395,7 +395,7 @@ test.describe("fluxo de pagamento", () => {
     await page.goto("/");
     await selectRegistrationType(page, "Pessoa Jurídica");
     await fillCommonRegistration(page, { legalEntity: true });
-    await expect(page.locator('#turmas option[value="TURMA-0002"]')).toHaveCount(0);
+    await expect(page.locator('#turmas option[value="TURMA-0002"]')).toHaveCount(1);
     await page.getByLabel("Turmas *").selectOption("TURMA-001");
     await completeCourseAndTerms(page, { legalEntity: true });
 
@@ -769,6 +769,37 @@ test.describe("fluxo de pagamento", () => {
     await expect(page.getByRole("heading", { name: "Solicitação enviada com sucesso!" })).toBeVisible();
     expect(registerPayload.listaEspera).toBe(true);
     expect(registerPayload.turmas).toBe("TURMA-0002");
+  });
+
+  test("Pessoa Jurídica em turma sem vagas exibe comunicado de 1 vaga na lista de espera", async ({ page }) => {
+    let registerPayload;
+    await mockApis(page, { status: "pending" });
+    await page.route("**/api/register", async (route) => {
+      registerPayload = route.request().postDataJSON();
+      await route.fulfill({ json: { success: true } });
+    });
+
+    await page.goto("/");
+    await selectRegistrationType(page, "Pessoa Jurídica");
+    await fillCommonRegistration(page, { legalEntity: true });
+    await page.getByLabel("Turmas *").selectOption("TURMA-0002");
+    await expect(page.locator("#vagasDesejadas")).toHaveCount(0);
+    await expect(page.locator("#waiting-list-pj-note")).toHaveText("Para Pessoa Jurídica, será aberta apenas 1 vaga na lista de espera.");
+    await page.getByLabel(/Esta turma está sem vagas/).check();
+    await page.getByRole("button", { name: "Avançar" }).click();
+
+    const termsLink = page.getByRole("link", { name: /Leia os Termos de Uso|Baixar Termos de Uso/ });
+    await termsLink.click({ noWaitAfter: true }).catch(() => {});
+    await page.getByRole("checkbox").all().then(async (checkboxes) => {
+      for (const checkbox of checkboxes) await checkbox.check();
+    });
+    await page.getByRole("button", { name: "Avançar" }).click();
+
+    await expect(page.getByRole("heading", { name: "Solicitação enviada com sucesso!" })).toBeVisible();
+    expect(registerPayload.listaEspera).toBe(true);
+    expect(registerPayload.tipoPessoa).toBe("PJ");
+    expect(registerPayload.turmas).toBe("TURMA-0002");
+    expect(registerPayload.vagasDesejadas).toBe("1");
   });
 
   test("trocar de turma sem vagas para turma com vagas limpa listaEspera e segue para pagamento", async ({ page }) => {

@@ -30,12 +30,28 @@ export function buildPaymentLinkCreatedPayload({
   email,
   amount,
   classId,
-  desiredSlots
+  desiredSlots,
+  personType,
+  paymentMethod,
+  billingAddress = {},
+  registrationPayload = {}
 }) {
+  const normalizedRegistration =
+    registrationPayload && typeof registrationPayload === "object" && !Array.isArray(registrationPayload)
+      ? registrationPayload
+      : {};
+  const normalizedAddress =
+    billingAddress && typeof billingAddress === "object" && !Array.isArray(billingAddress)
+      ? billingAddress
+      : {};
+
   return {
+    ...normalizedRegistration,
     event: "payment_link.created",
     event_id: `payment_link.created:${paymentReference}`,
+    paymentReference,
     payment_reference: paymentReference,
+    tipoPessoa: normalizedRegistration.tipoPessoa || personType || "",
     ipag_uuid: uuid || null,
     order_id: orderId || null,
     name,
@@ -43,9 +59,18 @@ export function buildPaymentLinkCreatedPayload({
     payment_link: link,
     amount: Number(amount),
     status: "PENDING_PAYMENT",
-    class_id: classId || null,
-    desired_slots: Number(desiredSlots) || 1,
-    created_at: new Date().toISOString()
+    payment_method: paymentMethod || normalizedRegistration.formaPagamento || "",
+    class_id: classId || normalizedRegistration.turmas || null,
+    desired_slots: Number(desiredSlots) || Number(normalizedRegistration.vagasDesejadas) || 1,
+    created_at: new Date().toISOString(),
+    enderecoCobranca: normalizedRegistration.enderecoCobranca || normalizedAddress.street || "",
+    numeroEnderecoCobranca: normalizedRegistration.numeroEnderecoCobranca || normalizedAddress.number || "",
+    bairroCobranca: normalizedRegistration.bairroCobranca || normalizedAddress.district || "",
+    complementoCobranca: normalizedRegistration.complementoCobranca || normalizedAddress.complement || "",
+    cidadeCobranca: normalizedRegistration.cidadeCobranca || normalizedAddress.city || "",
+    estadoCobranca: normalizedRegistration.estadoCobranca || normalizedAddress.state || "",
+    paisCobranca: normalizedRegistration.paisCobranca || normalizedAddress.country || "",
+    cepCobranca: normalizedRegistration.cepCobranca || normalizedAddress.zipcode || ""
   };
 }
 

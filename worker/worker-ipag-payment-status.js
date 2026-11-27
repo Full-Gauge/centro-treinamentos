@@ -79,7 +79,7 @@ export async function handleIpagPaymentStatusRequest(request, env) {
       return jsonResponse({ success: true, status: "pending", confirmed: false });
     }
 
-    return jsonResponse({ success: true, ...stored, confirmed: stored.status === "confirmed" });
+    return jsonResponse({ success: true, ...stored, confirmed: stored.status === "confirmed" || stored.paid === true });
   } catch {
     return jsonResponse({ success: false, error: "Could not read payment status" }, 502);
   }
