@@ -95,6 +95,7 @@ npx wrangler secret put url_token --config wrangler.dev.jsonc
 npx wrangler secret put url_token_pj --config wrangler.dev.jsonc
 npx wrangler secret put url_registro_presenca --config wrangler.dev.jsonc
 npx wrangler secret put URL_VALIDATE_CPF_MODULOS --config wrangler.dev.jsonc
+npx wrangler secret put URL_VALIDATE_CPF_CNPJ --config wrangler.dev.jsonc
 npx wrangler secret put ATTENDANCE_WEBHOOK_URL --config wrangler.dev.jsonc
 npx wrangler secret put CONFIRMATION_WEBHOOK_URL --config wrangler.dev.jsonc
 npx wrangler secret put CANCELLATION_WEBHOOK_URL --config wrangler.dev.jsonc

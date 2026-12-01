@@ -67,6 +67,8 @@ const i18n = {
     invalidEmail: "Informe um e-mail válido.",
     invalidCpf: "Informe um CPF válido.",
     invalidCnpj: "Informe um CNPJ válido.",
+    cpfCnpjSearching: "Consultando cadastro...",
+    cpfCnpjFound: "Cadastro encontrado e preenchido automaticamente.",
     invalidPhone: "Informe um telefone válido.",
     invalidCep: "Informe um CEP válido.",
     cepSearching: "Consultando o CEP...",
@@ -81,6 +83,8 @@ const i18n = {
     waitingListPjNotice: "Para Pessoa Jurídica, será aberta apenas 1 vaga na lista de espera.",
     waitingListRequired: "Escolha a lista de espera para continuar com uma turma sem vagas.",
     noAvailableClasses: "Nenhuma turma com vagas disponíveis.",
+    turmasLoadError: "Não foi possível carregar as turmas.",
+    retryLoadTurmas: "Tentar novamente",
     waitingListSuccess: {
       title: "Solicitação enviada com sucesso!",
       message: "Recebemos seu pedido para entrar na lista de espera. Nossa equipe entrará em contato quando houver disponibilidade.",
@@ -177,6 +181,8 @@ const i18n = {
     invalidEmail: "Enter a valid e-mail address.",
     invalidCpf: "Enter a valid CPF.",
     invalidCnpj: "Enter a valid CNPJ.",
+    cpfCnpjSearching: "Checking registration...",
+    cpfCnpjFound: "Registration found and auto-filled.",
     invalidPhone: "Enter a valid phone number.",
     invalidCep: "Enter a valid ZIP code.",
     cepSearching: "Consulting ZIP code...",
@@ -191,6 +197,8 @@ const i18n = {
     waitingListPjNotice: "For Legal Entities, only 1 seat will be opened on the waiting list.",
     waitingListRequired: "Choose the waiting list option to continue with a class that has no available seats.",
     noAvailableClasses: "No class with available seats.",
+    turmasLoadError: "Could not load classes.",
+    retryLoadTurmas: "Try again",
     waitingListSuccess: {
       title: "Request sent successfully!",
       message: "We received your waiting list request. Our team will contact you when a seat becomes available.",
@@ -287,6 +295,8 @@ const i18n = {
     invalidEmail: "Ingrese un correo electrónico válido.",
     invalidCpf: "Ingrese un CPF válido.",
     invalidCnpj: "Ingrese un CNPJ válido.",
+    cpfCnpjSearching: "Consultando registro...",
+    cpfCnpjFound: "Registro encontrado y completado automáticamente.",
     invalidPhone: "Ingrese un teléfono válido.",
     invalidCep: "Ingrese un código postal válido.",
     cepSearching: "Consultando el código postal...",
@@ -301,6 +311,8 @@ const i18n = {
     waitingListPjNotice: "Para Persona Jurídica, se abrirá solo 1 cupo en la lista de espera.",
     waitingListRequired: "Seleccione la lista de espera para continuar con una clase sin cupos.",
     noAvailableClasses: "No hay clases con cupos disponibles.",
+    turmasLoadError: "No fue posible cargar las clases.",
+    retryLoadTurmas: "Intentar de nuevo",
     waitingListSuccess: {
       title: "¡Solicitud enviada con éxito!",
       message: "Recibimos su solicitud para la lista de espera. Nuestro equipo se pondrá en contacto cuando haya disponibilidad.",
@@ -692,6 +704,7 @@ function getRegistrationSteps() {
 }
 let pendingAction = null;
 let isFetchingTurmas = false;
+let turmasLoadFailed = false;
 let isFetchingModulos = false;
 let isFetchingEmpresas = false;
 let isValidatingToken = false;
@@ -761,6 +774,9 @@ let waitlistSubmitted = false;
 let cepLookupTimer = null;
 let cepLookupSequence = 0;
 const cepAutofillValues = {};
+let cpfCnpjLookupTimer = null;
+let cpfCnpjLookupSequence = 0;
+let lastLookedUpCpfCnpj = "";
 
 // ─── Utilitários ──────────────────────────────────────────────────────────────
 function t(key) {
@@ -819,20 +835,20 @@ async function loadPaymentTaxes() {
     }).format(value));
     const quote = getPaymentQuote(formData, data);
     if (!quote) throw new Error("price unavailable");
-    const scenarios = [data.cenarios.find((scenario) => scenario.tipo === quote.scenarioType)];
+    const scenarios = [quote.scenario];
     const taxes = new Map();
     const key = (tax) => JSON.stringify([tax.codigo, tax.retido]);
     for (const scenario of scenarios) {
-      for (const tax of scenario.impostos) taxes.set(key(tax), tax);
+      for (const tax of (Array.isArray(scenario.impostos) ? scenario.impostos : [])) taxes.set(key(tax), tax);
     }
-    const amountRow = (label, field) => `<tr><th scope="row">${label}</th>${scenarios.map((scenario) => `<td>${money(scenario[field])}</td>`).join("")}</tr>`;
+    const amountRow = (label, field) => `<tr><th scope="row">${label}</th>${scenarios.map((scenario) => `<td>${money(scenario[field] ?? 0)}</td>`).join("")}</tr>`;
     const html = `<div class="payment-tax-table-wrap" tabindex="0" role="region" aria-label="Impostos do curso">
         <table class="payment-tax-table">
           <caption>Impostos do curso — ${escapeHtml(data.dataCalculo)} · Base: ${escapeHtml(data.quantidade)}</caption>
-          <thead><tr><th scope="col">Tributo</th>${scenarios.map((scenario) => `<th scope="col">${escapeHtml(scenario.descricao)}</th>`).join("")}</tr></thead>
+          <thead><tr><th scope="col">Tributo</th>${scenarios.map((scenario) => `<th scope="col">${escapeHtml(scenario.descricao || scenario.tipo)}</th>`).join("")}</tr></thead>
           <tbody>
             ${Array.from(taxes, ([taxKey, tax]) => `<tr><th scope="row">${escapeHtml(tax.descricao)}${tax.retido ? " — retido" : ""}</th>${scenarios.map((scenario) => {
-              const item = scenario.impostos.find((entry) => key(entry) === taxKey);
+              const item = (Array.isArray(scenario.impostos) ? scenario.impostos : []).find((entry) => key(entry) === taxKey);
               return `<td>${item ? `${money(item.valor)}<br><small>${escapeHtml(item.aliquotaOuValor)} ${escapeHtml(item.unidade || "")}</small>` : "—"}</td>`;
             }).join("")}</tr>`).join("")}
           </tbody>
@@ -1063,6 +1079,189 @@ function scheduleCepLookup(value) {
     return;
   }
   cepLookupTimer = setTimeout(() => lookupCep(value), 250);
+}
+
+const BRAZIL_STATE_NAMES = {
+  acre: "AC", alagoas: "AL", amapa: "AP", amazonas: "AM", bahia: "BA", ceara: "CE",
+  "distrito federal": "DF", "espirito santo": "ES", goias: "GO", maranhao: "MA",
+  "mato grosso": "MT", "mato grosso do sul": "MS", "minas gerais": "MG", para: "PA",
+  paraiba: "PB", parana: "PR", pernambuco: "PE", piaui: "PI", "rio de janeiro": "RJ",
+  "rio grande do norte": "RN", "rio grande do sul": "RS", rondonia: "RO", roraima: "RR",
+  "santa catarina": "SC", "sao paulo": "SP", sergipe: "SE", tocantins: "TO"
+};
+
+function stripAccents(value) {
+  return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
+function normalizeBrazilState(value) {
+  const trimmed = String(value || "").trim();
+  if (!trimmed) return "";
+  const upper = trimmed.toUpperCase();
+  if (BRAZIL_STATE_OPTIONS.includes(upper)) return upper;
+  return BRAZIL_STATE_NAMES[stripAccents(trimmed).toLowerCase()] || "";
+}
+
+function normalizeCountryCode(value) {
+  const trimmed = String(value || "").trim();
+  if (!trimmed) return "";
+  const upper = trimmed.toUpperCase();
+  if (COUNTRY_OPTIONS.some((c) => c.value === upper)) return upper;
+  const normalized = stripAccents(trimmed).toLowerCase();
+  const match = COUNTRY_OPTIONS.find((c) =>
+    Object.values(c.label).some((lbl) => stripAccents(lbl).toLowerCase() === normalized)
+  );
+  return match?.value || "";
+}
+
+function normalizeCpfCnpj(value) {
+  return String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
+function formatPhoneForAutofill(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  let digits = raw.replace(/\D/g, "");
+  if ((digits.length === 12 || digits.length === 13) && digits.startsWith("55")) {
+    digits = digits.slice(2);
+  }
+  return applyMask(digits || raw, "phone");
+}
+
+function setCpfHelper(message, state = "") {
+  const helper = document.getElementById("cpf-helper");
+  if (!helper) return;
+  helper.textContent = message;
+  helper.className = `helper cep-helper${state ? ` cep-helper--${state}` : ""}`;
+}
+
+function setAutofillFieldValue(id, value) {
+  const trimmed = String(value ?? "").trim();
+  if (!trimmed) return false;
+  formData[id] = trimmed;
+  clearRequiredEmptyState(id);
+  const el = document.getElementById(id);
+  if (el) {
+    el.value = trimmed;
+    el.classList.remove("invalid");
+  }
+  document.getElementById(`field-wrap-${id}`)?.classList.remove("invalid-group");
+  return true;
+}
+
+function applyCpfCnpjAutofill(data) {
+  if (!data || data.exists !== true) return;
+
+  setAutofillFieldValue("fullName", data.nome);
+  if (formData.tipoPessoa === "PJ") {
+    setAutofillFieldValue("razaoSocial", data.razaoSocial);
+  }
+
+  if (setAutofillFieldValue("email", data.email)) {
+    const emailVal = formData.email;
+    const errSpan = document.getElementById("email-error");
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal) && !isDisposableEmail(emailVal) && errSpan) {
+      errSpan.textContent = "";
+    }
+  }
+
+  const formattedPhone = formatPhoneForAutofill(data.telefone);
+  if (setAutofillFieldValue("telefone", formattedPhone)) {
+    const errSpan = document.getElementById("telefone-error");
+    if (isValidPhone(formattedPhone) && errSpan) {
+      errSpan.textContent = "";
+    }
+  }
+
+  clearTimeout(cepLookupTimer);
+  cepLookupSequence += 1;
+
+  const rawCep = String(data.cep || "").trim();
+  const maskedCep = rawCep ? applyMask(rawCep, "cep") : "";
+  if (setAutofillFieldValue("cepCobranca", maskedCep)) {
+    const errSpan = document.getElementById("cepCobranca-error");
+    if (/^\d{5}-?\d{3}$/.test(maskedCep) && errSpan) {
+      errSpan.textContent = "";
+    }
+  }
+
+  const hasAddress = [data.endereco, data.bairro, data.cidade].some((v) => String(v || "").trim());
+  if (hasAddress) setCepHelper("");
+
+  setAutofillFieldValue("enderecoCobranca", data.endereco);
+  setAutofillFieldValue("numeroEnderecoCobranca", data.numero);
+  setAutofillFieldValue("complementoCobranca", data.complemento);
+  setAutofillFieldValue("bairroCobranca", data.bairro);
+  setAutofillFieldValue("cidadeCobranca", data.cidade);
+
+  const normalizedState = normalizeBrazilState(data.estado);
+  if (normalizedState) setAutofillFieldValue("estadoCobranca", normalizedState);
+
+  const normalizedCountry = normalizeCountryCode(data.pais);
+  if (normalizedCountry) setAutofillFieldValue("paisCobranca", normalizedCountry);
+
+  if (maskedCep && !String(data.endereco || "").trim()) {
+    scheduleCepLookup(maskedCep);
+  }
+}
+
+async function lookupCpfCnpj(value) {
+  const normalized = normalizeCpfCnpj(value);
+  if (!normalized || isForeigner()) return;
+
+  const requestId = ++cpfCnpjLookupSequence;
+  lastLookedUpCpfCnpj = normalized;
+  setCpfHelper(t("cpfCnpjSearching"), "loading");
+
+  try {
+    const response = await fetch("/api/validate-cpf-cnpj", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cpf_cnpj: normalized })
+    });
+    if (requestId !== cpfCnpjLookupSequence || isForeigner()) return;
+    if (normalizeCpfCnpj(formData.cpf) !== normalized) return;
+
+    if (!response.ok) {
+      setCpfHelper("");
+      return;
+    }
+
+    const data = await response.json();
+    if (requestId !== cpfCnpjLookupSequence || isForeigner()) return;
+    if (normalizeCpfCnpj(formData.cpf) !== normalized) return;
+
+    if (data?.exists === true) {
+      applyCpfCnpjAutofill(data);
+      setCpfHelper(t("cpfCnpjFound"), "success");
+    } else {
+      setCpfHelper("");
+    }
+  } catch {
+    if (requestId === cpfCnpjLookupSequence) setCpfHelper("");
+  }
+}
+
+function resetCpfCnpjLookup() {
+  clearTimeout(cpfCnpjLookupTimer);
+  cpfCnpjLookupTimer = null;
+  cpfCnpjLookupSequence += 1;
+  lastLookedUpCpfCnpj = "";
+  setCpfHelper("");
+}
+
+function scheduleCpfCnpjLookup(value, isCnpjField) {
+  clearTimeout(cpfCnpjLookupTimer);
+  const isValid = isCnpjField ? isValidCnpj(value) : isValidCpf(value);
+  if (!isValid || isForeigner()) {
+    cpfCnpjLookupSequence += 1;
+    lastLookedUpCpfCnpj = "";
+    setCpfHelper("");
+    return;
+  }
+  const normalized = normalizeCpfCnpj(value);
+  if (normalized === lastLookedUpCpfCnpj) return;
+  cpfCnpjLookupTimer = setTimeout(() => lookupCpfCnpj(value), 250);
 }
 
 function normalizeTurmaOption(turma) {
@@ -1407,8 +1606,25 @@ function renderFields() {
           ? selectOptions.find((item) => typeof item === "object" && item.value === val)
           : null;
         const selectedAvailability = selectedTurma ? formatTurmaAvailability(selectedTurma) : null;
+        let turmaAvailabilityContent = "";
+        let turmaAvailabilityStateClass = "";
+        if (f.id === "turmas") {
+          if (selectedAvailability) {
+            turmaAvailabilityStateClass = ` turma-availability-panel--${selectedAvailability.state}`;
+            turmaAvailabilityContent = escapeHtml(selectedAvailability.text);
+          } else if (isFetchingTurmas) {
+            turmaAvailabilityContent = escapeHtml(t("loading"));
+          } else if (turmasLoadFailed && !selectOptions.length) {
+            turmaAvailabilityStateClass = " turma-availability-panel--empty";
+            turmaAvailabilityContent = `<span role="alert">${escapeHtml(t("turmasLoadError"))}</span> <button type="button" id="retryTurmasBtn" class="secondary-btn" style="margin-left:0.5rem;padding:0.25rem 0.65rem;font-size:0.85em;">${escapeHtml(t("retryLoadTurmas"))}</button>`;
+          } else if (formData.tipoPessoa === "PJ" && !selectOptions.length) {
+            turmaAvailabilityContent = escapeHtml(t("noAvailableClasses"));
+          } else {
+            turmaAvailabilityContent = "Selecione uma turma para consultar as vagas.";
+          }
+        }
         const turmaAvailability = f.id === "turmas"
-          ? `<div id="turma-availability-helper" class="turma-availability-panel${selectedAvailability ? ` turma-availability-panel--${selectedAvailability.state}` : ""}" aria-live="polite">${selectedAvailability ? escapeHtml(selectedAvailability.text) : (formData.tipoPessoa === "PJ" && !selectOptions.length ? t("noAvailableClasses") : "Selecione uma turma para consultar as vagas.")}</div>`
+          ? `<div id="turma-availability-helper" class="turma-availability-panel${turmaAvailabilityStateClass}" aria-live="polite">${turmaAvailabilityContent}</div>`
           : "";
         const waitingList = f.id === "turmas" && selectedAvailability?.state === "empty"
           ? `<div class="waiting-list-card" id="waiting-list-card">
@@ -1474,6 +1690,9 @@ function renderFields() {
       const cepHelper = f.id === "cepCobranca"
         ? `<p id="cepCobranca-helper" class="helper cep-helper" aria-live="polite"></p>`
         : "";
+      const cpfHelper = f.id === "cpf"
+        ? `<p id="cpf-helper" class="helper cep-helper" aria-live="polite"></p>`
+        : "";
       const phoneInputHtml = `<input
           type="${fieldType}"
           id="${f.id}"
@@ -1496,13 +1715,14 @@ function renderFields() {
         <label for="${f.id}">${fieldLabel}</label>
         ${fieldControlHtml}
         ${(f.validateEmail || f.validateToken || (!foreigner && (f.validateCpf || isCnpjField || f.validateCep)) || f.validatePhone || isNifField) ? `<span class="input-error-msg" id="${errorId}" role="alert"></span>` : ""}
-        ${cepHelper}
+        ${cepHelper}${cpfHelper}
       </div>`;
     })
     .join("");
 
   mountTurnstileWidget();
   loadPaymentTaxes();
+  document.getElementById("retryTurmasBtn")?.addEventListener("click", fetchTurmasData);
 
   // === EVENT LISTENERS (corrigido) ===
   orderedFields.forEach((f) => {
@@ -1519,6 +1739,7 @@ function renderFields() {
           if (wrap) wrap.classList.remove("invalid-group");
 
           if (f.id === "relacao" || f.id === "tokenRelation") {
+            resetCpfCnpjLookup();
             const isTokenRegistration = radio.value === "TOKEN";
             const nextTipoPessoa = isTokenRegistration ? "Enviado corporativo" : radio.value;
             const shouldDefaultForeigner = supportsForeignerOption(nextTipoPessoa) && (formData.estrangeiro === true || currentLang !== "pt");
@@ -1602,6 +1823,7 @@ function renderFields() {
         el.closest(".checkbox-chip")?.classList.toggle("checkbox-chip--selected", el.checked);
 
         if (f.id === "estrangeiro") {
+          resetCpfCnpjLookup();
           formData.estrangeiro = el.checked;
           if (el.checked) {
             formData.estadoCobranca = "";
@@ -1668,6 +1890,10 @@ function renderFields() {
         el.classList.remove("invalid");
         const errSpan = document.getElementById(`${f.id}-error`);
         if (errSpan) errSpan.textContent = "";
+      }
+
+      if (f.id === "cpf" && !foreigner) {
+        scheduleCpfCnpjLookup(v, isCnpjField);
       }
 
       if (isNifField && v.trim()) {
@@ -2039,6 +2265,12 @@ async function goNext() {
 
   if (currentStep < getRegistrationSteps().length - 1) {
     currentStep++;
+    if (STEPS[currentStep]?.fields?.some((f) => f.id === "turmas")
+      && !turmasFromPartnerToken
+      && !allTurmasOptions.length
+      && !isFetchingTurmas) {
+      fetchTurmasData();
+    }
     render();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -2160,6 +2392,7 @@ function resetRegistrationFlow() {
   if (cepLookupTimer) clearTimeout(cepLookupTimer);
   cepLookupTimer = null;
   cepLookupSequence += 1;
+  resetCpfCnpjLookup();
   updateTurmasFieldOptions();
   render();
   document.getElementById("statusMessageWrapper")?.style.setProperty("display", "none");
@@ -2572,33 +2805,34 @@ async function handleSuccessfulSubmission(paymentWindow = null, { simulatePaymen
 
 // ─── Busca de Dados Externos ──────────────────────────────────────────────────
 async function fetchTurmasData() {
+  if (isFetchingTurmas) return;
   isFetchingTurmas = true;
+  turmasLoadFailed = false;
   // Se o usuário já estiver na etapa das turmas, renderiza o estado de loading
   const turmasStep = STEPS.find(s => s.fields.some(f => f.id === 'turmas'));
   if (STEPS[currentStep] === turmasStep) renderFields();
 
   try {
     const response = await fetch('/api/turmas?v=' + Date.now());
+    if (!response.ok || response.bodyUsed) {
+      throw new Error(`HTTP ${response.status}`);
+    }
 
-    if (response.ok && !response.bodyUsed) {
-      const data = await response.json();
+    const data = await response.json();
+    if (!Array.isArray(data?.data)) {
+      throw new Error("Formato inválido de turmas.");
+    }
 
-      const turmasStep = STEPS.find(s => s.fields.some(f => f.id === 'turmas'));
-      if (turmasStep) {
-        const field = turmasStep.fields.find(f => f.id === 'turmas');
-        allTurmasOptions = Array.isArray(data.data) 
-          ? data.data.map(t => ({
-              value: t.id || t.FG_TRAININGCLASSID,
-              label: (t.id || t.FG_TRAININGCLASSID) + ' - ' + (t.name || t.NAME),
-              availableSlots: Number.isFinite(Number(t.availableSlots)) ? Math.max(0, Number(t.availableSlots)) : null
-            }))
-          : [];
-        updateTurmasFieldOptions();
-        // Se estivermos na etapa das turmas, renderiza novamente
-        if (STEPS[currentStep] === turmasStep) renderFields();
-      }
+    if (turmasStep) {
+      allTurmasOptions = data.data.map(t => ({
+        value: t.id || t.FG_TRAININGCLASSID,
+        label: (t.id || t.FG_TRAININGCLASSID) + ' - ' + (t.name || t.NAME),
+        availableSlots: Number.isFinite(Number(t.availableSlots)) ? Math.max(0, Number(t.availableSlots)) : null
+      }));
+      updateTurmasFieldOptions();
     }
   } catch (err) {
+    turmasLoadFailed = true;
     console.error("Erro ao carregar turmas:", err);
   } finally {
     isFetchingTurmas = false;

@@ -21,7 +21,9 @@ test("rotas de token usam secrets distintos e PJ não usa fallback", async () =>
       assert.equal(calls.at(-1).url, target);
       assert.deepEqual(JSON.parse(calls.at(-1).options.body), { token: "TEST-TOKEN" });
     }
+    assert.equal(new Headers(calls[0].options.headers).get("x-api-key"), "test-key");
     assert.equal(new Headers(calls[1].options.headers).get("x-api-key"), "test-key");
+    assert.equal((await worker.fetch(request("validate-token"), { ...env, API_KEY: undefined })).status, 500);
     assert.equal((await worker.fetch(request("validate-token-pj"), { ...env, url_token_pj: undefined })).status, 500);
     assert.equal((await worker.fetch(request("validate-token-pj"), { ...env, API_KEY: undefined })).status, 500);
     assert.equal((await worker.fetch(request("validate-token-pj", " "), env)).status, 400);

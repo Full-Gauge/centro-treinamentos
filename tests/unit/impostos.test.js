@@ -110,6 +110,9 @@ test("impostos rejeita erro, JSON inválido e contrato incorreto sem expor URL o
     () => Response.json({ ...taxSimulation(), cenarios: [] }),
     () => { const data = taxSimulation(); data.cenarios[0].valorCurso = "1200"; return Response.json(data); },
     () => { const data = taxSimulation(); data.cenarios[0].impostos[0].valor = null; return Response.json(data); },
+    () => Response.json({ ...taxSimulation(), cenarioAplicavel: 123 }),
+    () => Response.json({ ...taxSimulation(), retencaoCanoasAplicavel: "false" }),
+    () => Response.json({ ...taxSimulation(), cenarioSelecionado: { tipo: "PJ", liquidoAPagar: -1 } }),
     () => { throw new Error("https://flow.test/taxes?sig=secret"); }
   ]) {
     const mock = t.mock.method(globalThis, "fetch", upstream);

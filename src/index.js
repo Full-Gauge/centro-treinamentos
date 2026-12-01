@@ -18,6 +18,7 @@ import { handleAdminOrdersRequest } from '../worker/worker-admin.js';
 import { publicTurnstileConfig } from '../worker/worker-turnstile.js';
 import { handleImpostosRequest } from '../worker/worker-impostos.js';
 import { handlePrefillLinkCreateRequest, handlePrefillReadRequest } from '../worker/worker-prefill.js';
+import { handleCpfCnpjValidationRequest } from '../worker/worker-cpf-cnpj.js';
 
 function serveStaticAsset(request, env) {
   return env.ASSETS.fetch(request).then((response) => {
@@ -109,6 +110,11 @@ export default {
     // 6.4 Roteamento para a validação de CPF e módulos no Power Automate
     if (url.pathname.replace(/\/$/, "") === "/api/validate-cpf-modulos-flow") {
       return handleCpfModulosValidationFlowRequest(request, env, ctx);
+    }
+
+    // 6.4.1 Roteamento para consulta/validação de CPF e CNPJ na FG_TRAININGCUSTOMER
+    if (url.pathname.replace(/\/$/, "") === "/api/validate-cpf-cnpj") {
+      return handleCpfCnpjValidationRequest(request, env, ctx);
     }
 
     // 6.6 Roteamento para a geração de link de pagamento (iPag)

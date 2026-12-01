@@ -24,16 +24,12 @@ async function validateToken(request, env, secretName) {
     if (secretName === "url_token_pj" && (typeof token !== "string" || !token.trim())) {
       return Response.json({ error: "Token é obrigatório." }, { status: 400 });
     }
-    let headers = { 'Content-Type': 'application/json' };
-    if (secretName === "url_token_pj") {
-      const auth = requirePowerAutomateHeaders(env);
-      if (auth.error) return auth.error;
-      headers = auth.headers;
-    }
+    const auth = requirePowerAutomateHeaders(env);
+    if (auth.error) return auth.error;
 
     const res = await fetch(targetUrl, {
       method: 'POST',
-      headers,
+      headers: auth.headers,
       body: JSON.stringify({ token })
     });
 

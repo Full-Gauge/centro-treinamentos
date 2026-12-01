@@ -29,6 +29,26 @@ async function mockApis(page, { status = "confirmed" } = {}) {
   await page.route("**/api/parceiros**", (route) =>
     route.fulfill({ json: { data: [] } })
   );
+  await page.route("**/api/validate-cpf-cnpj", (route) =>
+    route.fulfill({
+      json: {
+        sucess: true,
+        exists: false,
+        nome: "",
+        razaoSocial: "",
+        email: "",
+        telefone: "",
+        cep: "",
+        endereco: "",
+        numero: "",
+        complemento: "",
+        bairro: "",
+        cidade: "",
+        estado: "",
+        pais: ""
+      }
+    })
+  );
   await page.route("**/api/payment-status**", (route) =>
     route.fulfill({ json: { success: true, status, confirmed: status === "confirmed" } })
   );
@@ -922,4 +942,290 @@ test("Pessoa Jurídica fora de Canoas exibe somente a coluna do seu cenário", a
   await expect(taxes.getByRole("columnheader")).toHaveCount(2);
   await expect(taxes.getByRole("columnheader", { name: "Pessoa Jurídica", exact: true })).toBeVisible();
   await expect(page.locator("#paymentTotalAmount")).toHaveText("R$ 2.252,40");
+});
+
+test("Pessoa Jurídica de Canoas sem retenção municipal respeita cenarioSelecionado e cenarioAplicavel do Power Automate", async ({ page }) => {
+  await mockApis(page, { status: "pending" });
+  await page.route("https://pay.test/link", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<title>iPag checkout</title>" })
+  );
+  await page.unroute("**/api/impostos?*");
+  await page.route("**/api/impostos?*", (route) => {
+    const base = taxSimulation("TREIN-0001");
+    return route.fulfill({
+      json: {
+        ...base,
+        cenarioAplicavel: "PJ",
+        retencaoCanoasAplicavel: false,
+        cenarioSelecionado: {
+          tipo: "PJ",
+          descricao: "Pessoa Jurídica",
+          valorCurso: 1000,
+          retencoes: 52.17,
+          liquidoAPagar: 947.83,
+          impostos: base.cenarios[1].impostos
+        },
+        cenarios: [
+          base.cenarios[0],
+          { ...base.cenarios[1], valorCurso: 1000, retencoes: 52.17, liquidoAPagar: 947.83 },
+          { ...base.cenarios[2], valorCurso: 1000, retencoes: 82.72, liquidoAPagar: 917.28 }
+        ]
+      }
+    });
+  });
+
+  let paymentPayload;
+  await page.route("**/api/payment-link", async (route) => {
+    paymentPayload = route.request().postDataJSON();
+    await route.fulfill({ json: { success: true, link: "https://pay.test/link", paymentReference: "FG-PJ-NOCANOAS", amount: "1895.66" } });
+  });
+
+  await page.goto("/");
+  await selectRegistrationType(page, "Pessoa Jurídica");
+  await fillCommonRegistration(page, { legalEntity: true, city: "Canoas" });
+  await completeCourseAndTerms(page, { legalEntity: true });
+
+  const taxes = page.getByRole("table", { name: /Impostos do curso/ });
+  await expect(taxes.getByRole("columnheader", { name: "Pessoa Jurídica", exact: true })).toBeVisible();
+  await expect(taxes.getByRole("columnheader", { name: "Pessoa Jurídica (Canoas)", exact: true })).toHaveCount(0);
+  await expect(page.locator("#paymentAmountPerSlot")).toHaveText("R$ 947,83");
+  await expect(page.locator("#paymentTotalAmount")).toHaveText("R$ 1.895,66");
+
+  await page.getByRole("radio", { name: "Pix" }).check();
+  await page.getByRole("button", { name: "Avançar" }).click();
+  await expect(page.getByRole("heading", { name: "Aguardando pagamento" })).toBeVisible();
+  expect(paymentPayload.expectedAmount).toBe(1895.66);
+});
+
+test("Pessoa Jurídica estrangeira respeita cenário COMEX quando cenarioAplicavel é COMEX", async ({ page }) => {
+  await mockApis(page, { status: "pending" });
+  await page.route("https://pay.test/link", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<title>iPag checkout</title>" })
+  );
+  await page.unroute("**/api/impostos?*");
+  await page.route("**/api/impostos?*", (route) => {
+    const base = taxSimulation("TREIN-0001");
+    return route.fulfill({
+      json: {
+        ...base,
+        cenarioAplicavel: "COMEX",
+        retencaoCanoasAplicavel: false,
+        cenarioSelecionado: {
+          tipo: "COMEX",
+          descricao: "COMEX",
+          valorCurso: 1000,
+          retencoes: 0,
+          liquidoAPagar: 1000,
+          impostos: []
+        }
+      }
+    });
+  });
+
+  let paymentPayload;
+  await page.route("**/api/payment-link", async (route) => {
+    paymentPayload = route.request().postDataJSON();
+    await route.fulfill({ json: { success: true, link: "https://pay.test/link", paymentReference: "FG-COMEX-001", amount: "2000.00" } });
+  });
+
+  await page.goto("/");
+  await selectRegistrationType(page, "Pessoa Jurídica");
+  await page.getByLabel("Estrangeiro").check();
+  await page.getByLabel("Nome do responsável *").fill("Foreign Responsible");
+  await page.getByLabel("Razão Social *").fill("Foreign Corp LLC");
+  await page.getByLabel("NIF *").fill("US123456789");
+  await page.getByLabel("Cidade *").first().fill("Miami");
+  await page.locator("#telefoneDdi").selectOption("+1");
+  await page.locator("#telefone").fill("3055550100");
+  await page.getByLabel("E-mail *").fill("comex@example.com");
+  await page.getByLabel("País *").selectOption("US");
+  await page.getByLabel("Cidade *").last().fill("Miami");
+  await page.getByRole("button", { name: "Avançar" }).click();
+
+  await completeCourseAndTerms(page, { legalEntity: true });
+
+  const taxes = page.getByRole("table", { name: /Impostos do curso/ });
+  await expect(taxes.getByRole("columnheader", { name: "COMEX", exact: true })).toBeVisible();
+  await expect(page.locator("#paymentAmountPerSlot")).toHaveText("R$ 1.000,00");
+  await expect(page.locator("#paymentTotalAmount")).toHaveText("R$ 2.000,00");
+
+  await page.getByRole("radio", { name: "Cartão de crédito" }).check();
+  await page.getByRole("button", { name: "Avançar" }).click();
+  await expect(page.getByRole("heading", { name: "Aguardando pagamento" })).toBeVisible();
+  expect(paymentPayload.expectedAmount).toBe(2000);
+});
+
+test("falha ao carregar turmas exibe erro com nova tentativa na Etapa 3 sem mostrar ausência de vagas", async ({ page }) => {
+  await mockApis(page);
+  await page.unroute("**/api/turmas**");
+  let turmasCalls = 0;
+  let failTurmas = true;
+  await page.route("**/api/turmas**", (route) => {
+    turmasCalls += 1;
+    if (failTurmas) {
+      return route.fulfill({ status: 500, json: { error: "Power Automate indisponível" } });
+    }
+    return route.fulfill({
+      json: {
+        data: [
+          { id: "TURMA-001", name: "Turma Playwright", availableSlots: 16 }
+        ]
+      }
+    });
+  });
+
+  await page.goto("/");
+  await selectRegistrationType(page, "Pessoa Jurídica");
+  await fillCommonRegistration(page, { legalEntity: true });
+
+  expect(turmasCalls).toBeGreaterThanOrEqual(2);
+  await expect(page.locator("#turma-availability-helper")).toContainText("Não foi possível carregar as turmas.");
+  await expect(page.locator("#turma-availability-helper")).not.toContainText("Nenhuma turma com vagas disponíveis.");
+
+  failTurmas = false;
+  await page.getByRole("button", { name: "Tentar novamente", exact: true }).click();
+  await expect(page.locator("#turmas option[value=\"TURMA-001\"]")).toHaveCount(1);
+  await expect(page.locator("#turma-availability-helper")).toHaveText("Selecione uma turma para consultar as vagas.");
+});
+
+test("Pessoa Física preenche dados automaticamente quando CPF existe em FG_TRAININGCUSTOMER", async ({ page }) => {
+  await mockApis(page);
+  await page.unroute("**/api/validate-cpf-cnpj");
+  let requestedBody;
+  let viacepCalls = 0;
+  await page.unroute("https://viacep.com.br/ws/*/json/");
+  await page.route("https://viacep.com.br/ws/*/json/", (route) => {
+    viacepCalls += 1;
+    return route.fulfill({ json: {} });
+  });
+  await page.route("**/api/validate-cpf-cnpj", async (route) => {
+    requestedBody = route.request().postDataJSON();
+    await route.fulfill({
+      json: {
+        sucess: true,
+        exists: true,
+        nome: "João Cadastrado",
+        razaoSocial: "Empresa Ignorada PF",
+        email: "joao.cadastrado@example.com",
+        telefone: "51999998888",
+        cep: "92010000",
+        endereco: "Av. Guilherme Schell",
+        numero: "500",
+        complemento: "Bloco B",
+        bairro: "Centro",
+        cidade: "Canoas",
+        estado: "RS",
+        pais: "BR"
+      }
+    });
+  });
+
+  await page.goto("/");
+  await selectRegistrationType(page, "Pessoa Física");
+  await page.locator("#cpf").fill("956.863.230-11");
+
+  await expect(page.locator("#cpf-helper")).toHaveText("Cadastro encontrado e preenchido automaticamente.");
+  expect(typeof requestedBody.cpf_cnpj).toBe("string");
+  expect(requestedBody.cpf_cnpj).toBe("95686323011");
+
+  await expect(page.locator("#fullName")).toHaveValue("João Cadastrado");
+  await expect(page.locator("#email")).toHaveValue("joao.cadastrado@example.com");
+  await expect(page.locator("#telefone")).toHaveValue("(51) 99999-8888");
+  await expect(page.locator("#cepCobranca")).toHaveValue("92010-000");
+  await expect(page.locator("#enderecoCobranca")).toHaveValue("Av. Guilherme Schell");
+  await expect(page.locator("#numeroEnderecoCobranca")).toHaveValue("500");
+  await expect(page.locator("#complementoCobranca")).toHaveValue("Bloco B");
+  await expect(page.locator("#bairroCobranca")).toHaveValue("Centro");
+  await expect(page.locator("#cidadeCobranca")).toHaveValue("Canoas");
+  await expect(page.locator("#estadoCobranca")).toHaveValue("RS");
+  await expect(page.locator("#paisCobranca")).toHaveValue("BR");
+  expect(viacepCalls).toBe(0);
+});
+
+test("Pessoa Jurídica preenche razão social, responsável e endereço quando CNPJ existe", async ({ page }) => {
+  await mockApis(page);
+  await page.unroute("**/api/validate-cpf-cnpj");
+  let requestedBody;
+  await page.route("**/api/validate-cpf-cnpj", async (route) => {
+    requestedBody = route.request().postDataJSON();
+    await route.fulfill({
+      json: {
+        sucess: true,
+        exists: true,
+        nome: "Responsável Base",
+        razaoSocial: "Empresa Base Ltda",
+        email: "contato@empresabase.com.br",
+        telefone: "+55 51 98765-4321",
+        cep: "92010-000",
+        endereco: "Rua Industrial",
+        numero: "1000",
+        complemento: "Galpão 2",
+        bairro: "Fátima",
+        cidade: "Canoas",
+        estado: "Rio Grande do Sul",
+        pais: "Brasil"
+      }
+    });
+  });
+
+  await page.goto("/");
+  await selectRegistrationType(page, "Pessoa Jurídica");
+  await page.locator("#cpf").fill("04.252.011/0001-10");
+
+  await expect(page.locator("#cpf-helper")).toHaveText("Cadastro encontrado e preenchido automaticamente.");
+  expect(typeof requestedBody.cpf_cnpj).toBe("string");
+  expect(requestedBody.cpf_cnpj).toBe("04252011000110");
+
+  await expect(page.locator("#fullName")).toHaveValue("Responsável Base");
+  await expect(page.locator("#razaoSocial")).toHaveValue("Empresa Base Ltda");
+  await expect(page.locator("#email")).toHaveValue("contato@empresabase.com.br");
+  await expect(page.locator("#telefone")).toHaveValue("(51) 98765-4321");
+  await expect(page.locator("#cepCobranca")).toHaveValue("92010-000");
+  await expect(page.locator("#enderecoCobranca")).toHaveValue("Rua Industrial");
+  await expect(page.locator("#numeroEnderecoCobranca")).toHaveValue("1000");
+  await expect(page.locator("#complementoCobranca")).toHaveValue("Galpão 2");
+  await expect(page.locator("#bairroCobranca")).toHaveValue("Fátima");
+  await expect(page.locator("#cidadeCobranca")).toHaveValue("Canoas");
+  await expect(page.locator("#estadoCobranca")).toHaveValue("RS");
+  await expect(page.locator("#paisCobranca")).toHaveValue("BR");
+});
+
+test("CPF inexistente mantém campos digitados e cadastro estrangeiro com NIF não consulta CPF/CNPJ", async ({ page }) => {
+  await mockApis(page);
+  let lookupCalls = 0;
+  await page.unroute("**/api/validate-cpf-cnpj");
+  await page.route("**/api/validate-cpf-cnpj", async (route) => {
+    lookupCalls += 1;
+    await route.fulfill({
+      json: {
+        sucess: true,
+        exists: false,
+        nome: "",
+        razaoSocial: "",
+        email: "",
+        telefone: "",
+        cep: "",
+        endereco: "",
+        numero: "",
+        complemento: "",
+        bairro: "",
+        cidade: "",
+        estado: "",
+        pais: ""
+      }
+    });
+  });
+
+  await page.goto("/");
+  await selectRegistrationType(page, "Pessoa Jurídica");
+  await page.locator("#fullName").fill("Nome Mantido");
+  await page.locator("#cpf").fill("04.252.011/0001-10");
+  await expect.poll(() => lookupCalls).toBe(1);
+  await expect(page.locator("#cpf-helper")).toHaveText("");
+  await expect(page.locator("#fullName")).toHaveValue("Nome Mantido");
+
+  await page.getByLabel("Estrangeiro").check();
+  await page.locator("#cpf").fill("US123456789");
+  await page.waitForTimeout(350);
+  expect(lookupCalls).toBe(1);
 });

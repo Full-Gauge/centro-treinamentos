@@ -54,6 +54,7 @@ A arquitetura combina:
 - `worker/worker-name-validator.js`: validação local de nome
 - `worker/worker-name-validation-flow.js`: proxy para Power Automate de nome
 - `worker/worker-cpf-modulos-validation-flow.js`: proxy para Power Automate de CPF + módulos
+- `worker/worker-cpf-cnpj.js`: proxy para Power Automate de consulta/validação de CPF e CNPJ na `FG_TRAININGCUSTOMER`
 - `worker/power-automate.js`: helper compartilhado que valida `API_KEY` e monta o header `x-api-key` dos webhooks
 - `worker/worker-ipag.js`: geração de links de pagamento no iPag (Pix e cartão) via Basic Auth
 
@@ -137,6 +138,7 @@ O projeto também expõe validações de apoio:
 - `/api/validate-name`
 - `/api/validate-name-flow`
 - `/api/validate-cpf-modulos-flow`
+- `/api/validate-cpf-cnpj` (recebe `{ cpf_cnpj }` como string, consulta o fluxo `fg_Flow_Http_Validar_CPF_CNPJ` na `FG_TRAININGCUSTOMER` via `URL_VALIDATE_CPF_CNPJ` e preenche automaticamente os dados cadastrais na etapa 2 quando `exists: true`)
 
 Essas rotas mantêm a camada do Worker fina e funcionam como ponte para validações locais e fluxos externos.
 
@@ -174,10 +176,10 @@ Pontos principais:
 - Rota interna: `GET /api/impostos?cursoId=...&tipoPessoa=...&cnpj=...&cpf=...&municipio=...`; handler: `worker/worker-impostos.js`.
 - `cursoId` é enviado pelo frontend com o valor fixo `TREIN-0001`, temporariamente, independentemente da turma selecionada. A rota aceita IDs de 1 a 20 caracteres. O Worker envia esse parâmetro e `dataCalculo` no formato `AAAA-MM-DD`, sempre com a data atual de `America/Sao_Paulo`, à URL do secret `url_impostos` por POST, no corpo JSON `{ cursoId, dataCalculo, tipoPessoa, cnpj, cpf, municipio }`. Para PJ o payload envia `cnpj` e para PF envia `cpf`, além do `municipio` do participante. A rota interna do site permanece GET.
 - Autenticação upstream: header `x-ct-webhook-token` com o secret existente `POWER_AUTOMATE_WEBHOOK_TOKEN`. URL assinada e credencial ficam exclusivamente no Worker.
-- Resposta: `{ cursoId, dataCalculo, moeda, quantidade, calculadoEm, calculoId, cenarios }`. Cada cenário contém `{ tipo, descricao, valorCurso, retencoes, liquidoAPagar, impostos }`. Cada imposto contém `{ codigo, descricao, grupo, tipoFiscalAX, metodoBaseAX, unidade, aliquotaOuValor, baseCalculo, valor, valorComSinalAX, retido }`.
-- Valores monetários e alíquotas são números JSON; `retido` é booleano. A tabela mostra somente a coluna do cenário aplicável ao cadastro, com o título de `descricao` (PF, PJ ou PJ de Canoas), une impostos por `codigo` e `retido`, mostra valor e alíquota/unidade de cada cenário e informa a `quantidade` base da simulação. Valores ausentes em um cenário aparecem como traço. A tabela mantém apenas impostos e retenções, sem repetir as linhas de valor do curso e líquido a pagar; os valores de pagamento ficam no resumo. Os nomes dos impostos são exibidos sem repetir seus códigos.
+- Resposta: `{ cursoId, dataCalculo, moeda, quantidade, calculadoEm, calculoId, cenarios, cenarioAplicavel?, retencaoCanoasAplicavel?, cenarioSelecionado? }`. Cada cenário contém `{ tipo, descricao, valorCurso, retencoes, liquidoAPagar, impostos }`. Cada imposto contém `{ codigo, descricao, grupo, tipoFiscalAX, metodoBaseAX, unidade, aliquotaOuValor, baseCalculo, valor, valorComSinalAX, retido }`.
+- Valores monetários e alíquotas são números JSON; `retido` é booleano. A tabela mostra somente a coluna do cenário aplicável ao cadastro, com o título de `descricao` (PF, PJ, PJ de Canoas ou COMEX), une impostos por `codigo` e `retido`, mostra valor e alíquota/unidade de cada cenário e informa a `quantidade` base da simulação. Valores ausentes em um cenário aparecem como traço. A tabela mantém apenas impostos e retenções, sem repetir as linhas de valor do curso e líquido a pagar; os valores de pagamento ficam no resumo. Os nomes dos impostos são exibidos sem repetir seus códigos.
 - A resposta não é armazenada em cache. Método incorreto retorna 405; curso inválido, 400; configuração ausente, 500; falha, timeout ou contrato upstream inválido, 502 com mensagem genérica. A consulta tem timeout de 15 segundos e não segue redirects. Falhas retornam um código diagnóstico (`tax_upstream_http`, `tax_invalid_json`, `tax_invalid_response`, `tax_timeout` ou `tax_fetch_failed`); rejeições HTTP incluem `upstreamStatus` e, quando disponível, o código alfanumérico `upstreamCode`, sem mensagem ou corpo externo, URL ou credenciais. A interface exibe esse diagnóstico junto à opção de tentar novamente.
-- O resumo e o iPag compartilham a regra de cálculo em `public/js/payment-pricing.js`: PF usa o cenário `PF`; PJ com cidade Canoas, estado RS e país BR usa `PJ_CANOAS`; as demais PJ usam `PJ`. O valor por vaga corresponde a `liquidoAPagar / quantidade`, arredondado para centavos, e o total multiplica esse valor por uma vaga PF ou por `vagasDesejadas` PJ. Apenas BRL é aceito para o pagamento.
+- O resumo e o iPag compartilham a regra de cálculo em `public/js/payment-pricing.js`: quando o Power Automate retorna `cenarioAplicavel`, `cenarioSelecionado` ou `retencaoCanoasAplicavel` (incluindo `cenarioAplicavel === "COMEX"` para cadastros estrangeiros), o portal respeita essa definição em vez de inferir retenção apenas pelo município. Como fallback quando esses campos não estiverem presentes, PF usa `PF`, PJ com cidade Canoas, estado RS e país BR usa `PJ_CANOAS` e as demais PJ usam `PJ`. O valor por vaga corresponde a `liquidoAPagar / quantidade`, arredondado para centavos, e o total multiplica esse valor por uma vaga PF ou por `vagasDesejadas` PJ. Apenas BRL é aceito para o pagamento.
 - `POST /api/payment-link` recebe `expectedAmount` numérico com o total exibido. Após validar o Turnstile, o Worker consulta novamente a simulação com curso fixo `TREIN-0001` e data atual de São Paulo e calcula o preço independentemente do navegador. Divergência de preço retorna 409 antes de criar reserva ou link; a interface recarrega a simulação e pede nova confirmação. Simulação indisponível ou cenário sem preço impede gerar o link.
 
 ### 5.10 Fluxo ponta a ponta do checkout
@@ -218,6 +220,7 @@ A tabela `payment_orders` mantém a reserva/cadastro local e usa `payment_refere
 - `GET/POST /api/validate-name`
 - `POST /api/validate-name-flow`
 - `POST /api/validate-cpf-modulos-flow`
+- `POST /api/validate-cpf-cnpj`
 - `POST /api/payment-link`
 - `POST /api/webhooks/ipag/payment-confirmed`
 - `GET /api/payment-status?reference=...`
@@ -272,6 +275,7 @@ npx wrangler secret put url_token --config wrangler.dev.jsonc
 npx wrangler secret put url_token_pj --config wrangler.dev.jsonc
 npx wrangler secret put url_registro_presenca --config wrangler.dev.jsonc
 npx wrangler secret put URL_VALIDATE_CPF_MODULOS --config wrangler.dev.jsonc
+npx wrangler secret put URL_VALIDATE_CPF_CNPJ --config wrangler.dev.jsonc
 npx wrangler secret put ATTENDANCE_WEBHOOK_URL --config wrangler.dev.jsonc
 npx wrangler secret put CONFIRMATION_WEBHOOK_URL --config wrangler.dev.jsonc
 npx wrangler secret put CANCELLATION_WEBHOOK_URL --config wrangler.dev.jsonc
@@ -297,10 +301,11 @@ Os valores devem permanecer somente no ambiente Cloudflare. As URLs de webhook t
 - `url_turmas`: consulta as turmas disponíveis.
 - `url_modulos`: consulta os módulos da turma.
 - `url_parceiros`: consulta os parceiros.
-- `url_token`: valida o token de parceiro.
+- `url_token`: valida o token de parceiro via POST `{ token }` com `x-api-key` de `API_KEY`.
 - `url_token_pj`: valida o token gerado pela Pessoa Jurídica para Inscrição com Token. Recebe POST `{ token }` com `x-api-key` de `API_KEY`; mantém o contrato de resposta da validação existente (`data` booleano, `parceiro` e `turma` opcionais). Não há fallback para `url_token`.
 - `url_registro_presenca`: URL legada/de fallback para registro de presença.
 - `URL_VALIDATE_CPF_MODULOS`: valida CPF e módulos selecionados.
+- `URL_VALIDATE_CPF_CNPJ`: URL do gatilho HTTP do fluxo `fg_Flow_Http_Validar_CPF_CNPJ` (`/validar_cpf_cnpj`), usado por `POST /api/validate-cpf-cnpj` com `x-api-key` de `API_KEY` e `{ cpf_cnpj }` como string para validar CPF/CNPJ e retornar dados da `FG_TRAININGCUSTOMER`.
 - `ATTENDANCE_WEBHOOK_URL`: webhook principal de presença; usa `url_registro_presenca` como fallback.
 - `CONFIRMATION_WEBHOOK_URL`: recebe confirmações de inscrição.
 - `CANCELLATION_WEBHOOK_URL`: recebe cancelamentos; pode usar `CONFIRMATION_WEBHOOK_URL` como fallback.

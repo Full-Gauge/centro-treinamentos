@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { markPaymentOrderPaid, updatePaymentOrder } from "../../worker/payment-orders.js";
 import { buildIpagCustomer, getPaymentAmount } from "../../worker/worker-ipag.js";
 import { handleSimulatePaymentRequest } from "../../worker/worker-ipag-payment-confirmed.js";
+import { handleIpagPaymentStatusRequest } from "../../worker/worker-ipag-payment-status.js";
 import { taxSimulation } from "../fixtures/impostos.js";
 import { buildPaymentLinkCreatedPayload } from "../../worker/power-automate.js";
 
@@ -107,6 +108,82 @@ test("getPaymentAmount usa o líquido da simulação para PF, PJ e Canoas", () =
   assert.equal(getPaymentAmount(canoas, { ...simulation, moeda: "USD" }), null);
   assert.equal(getPaymentAmount(canoas, { ...simulation, cenarios: [] }), null);
   assert.equal(getPaymentAmount(canoas, { ...simulation, quantidade: 0 }), null);
+});
+
+test("getPaymentAmount respeita cenarioSelecionado, cenarioAplicavel, retencaoCanoasAplicavel e COMEX", () => {
+  const base = taxSimulation();
+  const canoas = { tipoPessoa: "PJ", vagasDesejadas: "2", cidadeCobranca: "Canoas", estadoCobranca: "RS", paisCobranca: "BR" };
+
+  // Empresa de Canoas fora da tabela de responsáveis tributários: Power Automate indica PJ (947.83)
+  const canoasSemRetencao = {
+    ...base,
+    cenarioAplicavel: "PJ",
+    retencaoCanoasAplicavel: false,
+    cenarioSelecionado: {
+      tipo: "PJ",
+      descricao: "Pessoa Jurídica",
+      valorCurso: 1000,
+      retencoes: 52.17,
+      liquidoAPagar: 947.83,
+      impostos: base.cenarios[1].impostos
+    },
+    cenarios: [
+      base.cenarios[0],
+      { ...base.cenarios[1], valorCurso: 1000, retencoes: 52.17, liquidoAPagar: 947.83 },
+      { ...base.cenarios[2], valorCurso: 1000, retencoes: 82.72, liquidoAPagar: 917.28 }
+    ]
+  };
+  assert.equal(getPaymentAmount(canoas, canoasSemRetencao), "1895.66");
+
+  // Apenas retencaoCanoasAplicavel=false sem cenarioAplicavel/cenarioSelecionado
+  assert.equal(
+    getPaymentAmount(canoas, { ...base, retencaoCanoasAplicavel: false }),
+    "2252.40"
+  );
+
+  // Empresa de Canoas com retenção aplicável
+  assert.equal(
+    getPaymentAmount(canoas, {
+      ...canoasSemRetencao,
+      cenarioAplicavel: "PJ_CANOAS",
+      retencaoCanoasAplicavel: true,
+      cenarioSelecionado: canoasSemRetencao.cenarios[2]
+    }),
+    "1834.56"
+  );
+
+  // COMEX quando cenarioAplicavel === "COMEX" (com cenarioSelecionado mesmo fora de cenarios)
+  const foreignBody = { tipoPessoa: "PJ", vagasDesejadas: "2", cidadeCobranca: "Miami", paisCobranca: "US", estrangeiro: true };
+  assert.equal(
+    getPaymentAmount(foreignBody, {
+      ...base,
+      cenarioAplicavel: "COMEX",
+      retencaoCanoasAplicavel: false,
+      cenarioSelecionado: {
+        tipo: "COMEX",
+        descricao: "COMEX",
+        valorCurso: 1000,
+        retencoes: 0,
+        liquidoAPagar: 1000,
+        impostos: []
+      }
+    }),
+    "2000.00"
+  );
+
+  // COMEX presente apenas em cenarios quando cenarioAplicavel === "COMEX"
+  assert.equal(
+    getPaymentAmount(foreignBody, {
+      ...base,
+      cenarioAplicavel: "COMEX",
+      retencaoCanoasAplicavel: false,
+      cenarios: [
+        ...base.cenarios,
+        { tipo: "COMEX", descricao: "COMEX", valorCurso: 1100, retencoes: 0, liquidoAPagar: 1100, impostos: [] }
+      ]
+    }),
+    "2200.00"
+  );
 });
 
 test("monta evento de link criado com idempotência local", () => {
@@ -216,4 +293,87 @@ test("handleSimulatePaymentRequest exige ENABLE_PAYMENT_SIMULATION=true", async 
   );
 
   assert.equal(response.status, 403);
+});
+
+test("handleSimulatePaymentRequest atualiza D1 e KV e polling retorna confirmed=true", async () => {
+  const orderRow = {
+    payment_reference: "FG-SIM-100",
+    name: "Pessoa Simulada",
+    email: "sim@example.com",
+    order_id: "ORDER-SIM-100",
+    status: "pending_payment",
+    transaction_uuid: null,
+    paid_at: null,
+    person_type: "PF",
+    registration_payload: JSON.stringify({ nome: "Pessoa Simulada", tipoPessoa: "PF" })
+  };
+  const kvStore = new Map();
+  const env = {
+    ENABLE_PAYMENT_SIMULATION: "true",
+    URL_SHORTENER_KV: {
+      async put(key, value) {
+        kvStore.set(key, value);
+      },
+      async get(key, type) {
+        const raw = kvStore.get(key);
+        if (!raw) return null;
+        return type === "json" ? JSON.parse(raw) : raw;
+      }
+    },
+    PAYMENTS_DB: {
+      prepare(sql) {
+        return {
+          bind(...values) {
+            return {
+              async first() {
+                if (/FROM payment_orders/i.test(sql)) {
+                  return values.includes(orderRow.payment_reference) ? { ...orderRow } : null;
+                }
+                return null;
+              },
+              async run() {
+                if (/UPDATE payment_orders/i.test(sql) && values.at(-1) === orderRow.payment_reference) {
+                  orderRow.status = values[0];
+                  orderRow.transaction_uuid = values[1];
+                  orderRow.order_id = values[2];
+                  orderRow.paid_at = values[3];
+                  return { success: true, meta: { changes: 1 } };
+                }
+                return { success: true, meta: { changes: 0 } };
+              }
+            };
+          }
+        };
+      }
+    }
+  };
+
+  const simResponse = await handleSimulatePaymentRequest(
+    new Request("https://app.test/api/dev/simulate-payment", {
+      method: "POST",
+      body: JSON.stringify({ paymentReference: "FG-SIM-100", amount: 1009.7, paymentMethod: "pix" })
+    }),
+    env
+  );
+  assert.equal(simResponse.status, 200);
+  const simData = await simResponse.json();
+  assert.equal(simData.status, "paid");
+  assert.equal(orderRow.status, "paid");
+
+  const statusViaD1 = await handleIpagPaymentStatusRequest(
+    new Request("https://app.test/api/payment-status?reference=FG-SIM-100"),
+    env
+  );
+  assert.equal(statusViaD1.status, 200);
+  const d1Body = await statusViaD1.json();
+  assert.equal(d1Body.confirmed, true);
+
+  const statusViaKv = await handleIpagPaymentStatusRequest(
+    new Request("https://app.test/api/payment-status?reference=FG-SIM-100"),
+    { URL_SHORTENER_KV: env.URL_SHORTENER_KV }
+  );
+  assert.equal(statusViaKv.status, 200);
+  const kvBody = await statusViaKv.json();
+  assert.equal(kvBody.confirmed, true);
+  assert.equal(kvBody.status, "confirmed");
 });

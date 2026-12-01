@@ -11,7 +11,9 @@
     "test:e2e:headed": "playwright test --headed",
     "verify": "npm test && git diff --check",
     "deploy:dev": "npm run verify && wrangler deploy --config wrangler.dev.jsonc",
-    "deploy:prod": "npm run verify && wrangler deploy --config wrangler.prod.jsonc"
+    "deploy:prod": "npm run verify && wrangler deploy --config wrangler.prod.jsonc",
+    "smoke:dev": "node scripts/smoke-check.mjs https://fg-centro-treinamentos-dev.fullgauge.workers.dev",
+    "smoke:prod": "node scripts/smoke-check.mjs https://fg-centro-treinamentos.fullgauge.workers.dev"
   },
   "dependencies": {
     "jose": "^6.2.3"

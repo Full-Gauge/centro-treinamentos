@@ -70,15 +70,41 @@ export async function getImpostosResponse(cursoId, env, options = {}) {
     } catch {
       return json({ error: "O serviço de impostos não retornou JSON válido.", code: "tax_invalid_json" }, 502);
     }
+    const isValidTax = (tax) => Boolean(
+      tax
+      && typeof tax.codigo === "string"
+      && typeof tax.descricao === "string"
+      && Number.isFinite(tax.valor)
+      && Number.isFinite(tax.aliquotaOuValor)
+      && typeof tax.retido === "boolean"
+    );
+    const isValidScenario = (scenario) => Boolean(
+      scenario
+      && !Array.isArray(scenario)
+      && typeof scenario.tipo === "string"
+      && typeof scenario.descricao === "string"
+      && [scenario.valorCurso, scenario.retencoes, scenario.liquidoAPagar].every((value) => Number.isFinite(value) && value >= 0)
+      && Array.isArray(scenario.impostos)
+      && scenario.impostos.every(isValidTax)
+    );
+    const hasInvalidSelectedScenario = data.cenarioSelecionado != null && (
+      typeof data.cenarioSelecionado !== "object"
+      || Array.isArray(data.cenarioSelecionado)
+      || typeof data.cenarioSelecionado.tipo !== "string"
+      || !Number.isFinite(data.cenarioSelecionado.liquidoAPagar)
+      || data.cenarioSelecionado.liquidoAPagar < 0
+      || (data.cenarioSelecionado.impostos !== undefined && (
+        !Array.isArray(data.cenarioSelecionado.impostos)
+        || !data.cenarioSelecionado.impostos.every(isValidTax)
+      ))
+    );
     if (data.cursoId !== cursoId || data.dataCalculo !== dataCalculo
       || !/^[A-Z]{3}$/.test(data.moeda) || !Number.isFinite(data.quantidade) || data.quantidade <= 0
       || !Array.isArray(data.cenarios) || !data.cenarios.length
-      || data.cenarios.some((scenario) => !scenario || typeof scenario.tipo !== "string"
-        || typeof scenario.descricao !== "string"
-        || ![scenario.valorCurso, scenario.retencoes, scenario.liquidoAPagar].every((value) => Number.isFinite(value) && value >= 0)
-        || !Array.isArray(scenario.impostos)
-        || scenario.impostos.some((tax) => !tax || typeof tax.codigo !== "string" || typeof tax.descricao !== "string"
-          || !Number.isFinite(tax.valor) || !Number.isFinite(tax.aliquotaOuValor) || typeof tax.retido !== "boolean"))) {
+      || data.cenarios.some((scenario) => !isValidScenario(scenario))
+      || (data.cenarioAplicavel != null && typeof data.cenarioAplicavel !== "string")
+      || (data.retencaoCanoasAplicavel != null && typeof data.retencaoCanoasAplicavel !== "boolean")
+      || hasInvalidSelectedScenario) {
       return json({ error: "Resposta de impostos inválida.", code: "tax_invalid_response" }, 502);
     }
     return json(data);

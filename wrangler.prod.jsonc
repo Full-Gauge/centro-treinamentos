@@ -8,6 +8,7 @@
     "not_found_handling": "single-page-application"
   },
   "vars": {},
+  "keep_vars": true,
   "d1_databases": [
     {
       "binding": "PAYMENTS_DB",
