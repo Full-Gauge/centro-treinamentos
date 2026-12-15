@@ -8,6 +8,10 @@ function unwrapTurmasPayload(value, depth = 0) {
   if (isTurmasPayload(value)) return value;
   if (depth > 3 || value === null || value === undefined) return null;
 
+  if (Array.isArray(value)) {
+    return { data: value };
+  }
+
   if (typeof value === "string") {
     try {
       return unwrapTurmasPayload(JSON.parse(value), depth + 1);
@@ -17,6 +21,9 @@ function unwrapTurmasPayload(value, depth = 0) {
   }
 
   if (typeof value !== "object") return null;
+  if (Array.isArray(value.value)) return { data: value.value };
+  if (Array.isArray(value.turmas)) return { data: value.turmas };
+
   for (const key of ["body", "response", "properties"]) {
     const payload = unwrapTurmasPayload(value[key], depth + 1);
     if (payload) return payload;
@@ -35,7 +42,7 @@ async function fetchTurmasFromPowerAutomate(targetUrl) {
   const data = await upstream.json().catch(() => ({}));
   const payload = unwrapTurmasPayload(data);
 
-  if (payload) return payload;
+  if (upstream.ok && payload) return payload;
 
   if (isPendingPowerAutomateResponse(data, upstream.status)) {
     const location = upstream.headers.get("Location");
@@ -46,11 +53,22 @@ async function fetchTurmasFromPowerAutomate(targetUrl) {
       const completedData = await completed.json().catch(() => ({}));
       const completedPayload = unwrapTurmasPayload(completedData);
       if (completed.ok && completedPayload) return completedPayload;
+      if (!completed.ok) {
+        const err = new Error(`Falha ao consultar turmas no Power Automate (HTTP ${completed.status}).`);
+        err.upstreamStatus = completed.status;
+        throw err;
+      }
     }
 
     throw new Error(
       `Power Automate não concluiu a consulta de turmas em ${POWER_AUTOMATE_WAIT_SECONDS}s.`
     );
+  }
+
+  if (!upstream.ok) {
+    const err = new Error(`Falha ao consultar turmas no Power Automate (HTTP ${upstream.status}).`);
+    err.upstreamStatus = upstream.status;
+    throw err;
   }
 
   throw new Error("A resposta da consulta de turmas não possui o formato esperado.");
@@ -88,7 +106,10 @@ export async function handleTurmasRequest(request, env, ctx) {
       // Armazena no cache para futuras requisições
       ctx.waitUntil(cache.put(cacheKey, response.clone()));
     } catch (error) {
-      return new Response(JSON.stringify({ error: error.message }), { 
+      return new Response(JSON.stringify({
+        error: error.message,
+        ...(Number.isInteger(error.upstreamStatus) ? { upstreamStatus: error.upstreamStatus } : {})
+      }), {
         status: 500,
         headers: { "Content-Type": "application/json" }
       });

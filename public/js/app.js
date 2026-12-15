@@ -101,6 +101,7 @@ const i18n = {
     termsDownloaded: "PDF baixado com sucesso.",
     modulesInfo: "O curso completo é composto por {count} módulos. Você pode se inscrever em todos eles na mesma turma ou em turmas diferentes, desde que não repita um módulo.",
     termsLinkMobileLabel: "Baixar Termos de Uso",
+    cancellationLinkMobileLabel: "Baixar Política de Cancelamento",
     partnerClassLocked: "Turma vinculada ao token informado.",
     payNow: "Pagar agora",
     generatingPayment: "Gerando pedido...",
@@ -115,6 +116,9 @@ const i18n = {
     totalAmount: "Total a pagar",
     paymentSecurity: "Pagamento seguro processado pelo iPag",
     legalEntityTokenNotice: "Os tokens dos participantes serão liberados após a confirmação do pagamento.",
+    countrySearchPlaceholder: "Digite para buscar um país...",
+    countrySearchLabel: "Buscar país",
+    countryNoResults: "Nenhum país encontrado",
   },
   en: {
     brandEyebrow: "FULL GAUGE CONTROLS TRAINING CENTER",
@@ -215,6 +219,7 @@ const i18n = {
     termsDownloaded: "PDF downloaded successfully.",
     modulesInfo: "The full course is made up of {count} modules. You can enroll in all of them in the same class or across different classes, as long as you do not repeat a module.",
     termsLinkMobileLabel: "Download Terms of Use",
+    cancellationLinkMobileLabel: "Download Cancellation Policy",
     partnerClassLocked: "Class linked to the provided token.",
     payNow: "Pay now",
     generatingPayment: "Generating order...",
@@ -229,6 +234,9 @@ const i18n = {
     totalAmount: "Total to pay",
     paymentSecurity: "Secure payment processed by iPag",
     legalEntityTokenNotice: "Participant tokens will be released after payment confirmation.",
+    countrySearchPlaceholder: "Type to search a country...",
+    countrySearchLabel: "Search country",
+    countryNoResults: "No country found",
   },
   es: {
     brandEyebrow: "CENTRO DE CAPACITACIÓN FULL GAUGE CONTROLS",
@@ -329,6 +337,7 @@ const i18n = {
     termsDownloaded: "PDF descargado con éxito.",
     modulesInfo: "El curso completo está compuesto por {count} módulos. Puedes inscribirte en todos ellos en la misma clase o en clases diferentes, siempre que no repitas un módulo.",
     termsLinkMobileLabel: "Descargar Términos de Uso",
+    cancellationLinkMobileLabel: "Descargar Política de Cancelación",
     partnerClassLocked: "Clase vinculada al token informado.",
     payNow: "Pagar ahora",
     generatingPayment: "Generando pedido...",
@@ -343,6 +352,9 @@ const i18n = {
     totalAmount: "Total a pagar",
     paymentSecurity: "Pago seguro procesado por iPag",
     legalEntityTokenNotice: "Los tokens de los participantes se liberarán después de confirmar el pago.",
+    countrySearchPlaceholder: "Escriba para buscar un país...",
+    countrySearchLabel: "Buscar país",
+    countryNoResults: "Ningún país encontrado",
   },
 };
 
@@ -368,66 +380,99 @@ const BRAZIL_STATE_OPTIONS = [
   "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"
 ];
 
-const COUNTRY_OPTIONS = [
-  { value: "BR", label: { pt: "Brasil", en: "Brazil", es: "Brasil" } },
-  { value: "AR", label: { pt: "Argentina", en: "Argentina", es: "Argentina" } },
-  { value: "BO", label: { pt: "Bolívia", en: "Bolivia", es: "Bolivia" } },
-  { value: "CL", label: { pt: "Chile", en: "Chile", es: "Chile" } },
-  { value: "CO", label: { pt: "Colômbia", en: "Colombia", es: "Colombia" } },
-  { value: "EC", label: { pt: "Equador", en: "Ecuador", es: "Ecuador" } },
-  { value: "MX", label: { pt: "México", en: "Mexico", es: "México" } },
-  { value: "PY", label: { pt: "Paraguai", en: "Paraguay", es: "Paraguay" } },
-  { value: "PE", label: { pt: "Peru", en: "Peru", es: "Perú" } },
-  { value: "UY", label: { pt: "Uruguai", en: "Uruguay", es: "Uruguay" } },
-  { value: "VE", label: { pt: "Venezuela", en: "Venezuela", es: "Venezuela" } },
-  { value: "US", label: { pt: "Estados Unidos", en: "United States", es: "Estados Unidos" } },
-  { value: "CA", label: { pt: "Canadá", en: "Canada", es: "Canadá" } },
-  { value: "PT", label: { pt: "Portugal", en: "Portugal", es: "Portugal" } },
-  { value: "ES", label: { pt: "Espanha", en: "Spain", es: "España" } },
-  { value: "FR", label: { pt: "França", en: "France", es: "Francia" } },
-  { value: "DE", label: { pt: "Alemanha", en: "Germany", es: "Alemania" } },
-  { value: "IT", label: { pt: "Itália", en: "Italy", es: "Italia" } },
-  { value: "GB", label: { pt: "Reino Unido", en: "United Kingdom", es: "Reino Unido" } },
-  { value: "AO", label: { pt: "Angola", en: "Angola", es: "Angola" } },
-  { value: "MZ", label: { pt: "Moçambique", en: "Mozambique", es: "Mozambique" } },
-  { value: "ZA", label: { pt: "África do Sul", en: "South Africa", es: "Sudáfrica" } },
-  { value: "CN", label: { pt: "China", en: "China", es: "China" } },
-  { value: "IN", label: { pt: "Índia", en: "India", es: "India" } },
-  { value: "JP", label: { pt: "Japão", en: "Japan", es: "Japón" } },
-  { value: "AU", label: { pt: "Austrália", en: "Australia", es: "Australia" } }
+const ISO_COUNTRY_CODES = [
+  "AF", "ZA", "AL", "DE", "AD", "AO", "AI", "AQ", "AG", "SA", "DZ", "AR", "AM", "AW", "AU", "AT",
+  "AZ", "BS", "BH", "BD", "BB", "BE", "BZ", "BJ", "BM", "BY", "BO", "BA", "BW", "BR", "BN", "BG",
+  "BF", "BI", "BT", "CV", "CM", "KH", "CA", "QA", "KZ", "TD", "CL", "CN", "CY", "SG", "CO", "KM",
+  "CG", "CD", "KP", "KR", "CI", "CR", "HR", "CU", "CW", "DK", "DJ", "DM", "EG", "SV", "AE", "EC",
+  "ER", "SK", "SI", "ES", "US", "EE", "SZ", "ET", "FJ", "PH", "FI", "FR", "GA", "GM", "GH", "GE",
+  "GS", "GI", "GD", "GR", "GL", "GP", "GU", "GT", "GG", "GY", "GF", "GN", "GQ", "GW", "HT", "HN",
+  "HK", "HU", "YE", "BV", "CX", "IM", "NF", "AX", "KY", "CC", "CK", "FO", "FK", "MP", "MH", "UM",
+  "PN", "SB", "TC", "VG", "VI", "IN", "ID", "IR", "IQ", "IE", "IS", "IL", "IT", "JM", "JP", "JE",
+  "JO", "KI", "KW", "LA", "LS", "LV", "LB", "LR", "LY", "LI", "LT", "LU", "MO", "MK", "MG", "MY",
+  "MW", "MV", "ML", "MT", "MA", "MQ", "MU", "MR", "YT", "MX", "MM", "FM", "MZ", "MD", "MC", "MN",
+  "ME", "MS", "NA", "NR", "NP", "NI", "NE", "NG", "NU", "NO", "NC", "NZ", "OM", "NL", "BQ", "PW",
+  "PS", "PA", "PG", "PK", "PY", "PE", "PF", "PL", "PR", "PT", "KE", "KG", "GB", "CF", "DO", "CZ",
+  "RE", "RO", "RW", "RU", "EH", "WS", "AS", "SM", "SH", "LC", "BL", "KN", "MF", "PM", "ST", "VC",
+  "SN", "SL", "RS", "SC", "SY", "SO", "LK", "SD", "SS", "SE", "CH", "SR", "SJ", "TH", "TW", "TJ",
+  "TZ", "IO", "TF", "TL", "TG", "TK", "TO", "TT", "TN", "TM", "TR", "TV", "UA", "UG", "UY", "UZ",
+  "VU", "VA", "VE", "VN", "WF", "ZM", "ZW"
 ];
 
-const COUNTRY_DDI_MAP = {
-  BR: "+55",
-  AR: "+54",
-  BO: "+591",
-  CL: "+56",
-  CO: "+57",
-  EC: "+593",
-  MX: "+52",
-  PY: "+595",
-  PE: "+51",
-  UY: "+598",
-  VE: "+58",
-  US: "+1",
-  CA: "+1",
-  PT: "+351",
-  ES: "+34",
-  FR: "+33",
-  DE: "+49",
-  IT: "+39",
-  GB: "+44",
-  AO: "+244",
-  MZ: "+258",
-  ZA: "+27",
-  CN: "+86",
-  IN: "+91",
-  JP: "+81",
-  AU: "+61"
+function buildCountryDisplayNames(locale) {
+  try {
+    return typeof Intl !== "undefined" && Intl.DisplayNames
+      ? new Intl.DisplayNames([locale], { type: "region" })
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+const COUNTRY_DISPLAY_NAMES = {
+  pt: buildCountryDisplayNames("pt"),
+  en: buildCountryDisplayNames("en"),
+  es: buildCountryDisplayNames("es")
 };
 
-const DDI_OPTIONS = COUNTRY_OPTIONS
+const COUNTRY_OPTIONS = ISO_COUNTRY_CODES.map((code) => ({
+  value: code,
+  label: {
+    pt: COUNTRY_DISPLAY_NAMES.pt?.of(code) || code,
+    en: COUNTRY_DISPLAY_NAMES.en?.of(code) || code,
+    es: COUNTRY_DISPLAY_NAMES.es?.of(code) || code
+  }
+}));
+
+function getCountryLabel(code, lang = currentLang) {
+  const match = COUNTRY_OPTIONS.find((item) => item.value === code);
+  if (!match) return code || "";
+  return match.label[lang] || match.label.pt || match.value;
+}
+
+function getSortedCountryOptions(lang = currentLang) {
+  return [...COUNTRY_OPTIONS].sort((a, b) =>
+    (a.label[lang] || a.label.pt).localeCompare(b.label[lang] || b.label.pt, lang)
+  );
+}
+
+const COUNTRY_DDI_MAP = {
+  AF: "+93", ZA: "+27", AL: "+355", DE: "+49", AD: "+376", AO: "+244", AI: "+1", AG: "+1",
+  SA: "+966", DZ: "+213", AR: "+54", AM: "+374", AW: "+297", AU: "+61", AT: "+43", AZ: "+994",
+  BS: "+1", BH: "+973", BD: "+880", BB: "+1", BE: "+32", BZ: "+501", BJ: "+229", BM: "+1",
+  BY: "+375", BO: "+591", BA: "+387", BW: "+267", BR: "+55", BN: "+673", BG: "+359", BF: "+226",
+  BI: "+257", BT: "+975", CV: "+238", CM: "+237", KH: "+855", CA: "+1", QA: "+974", KZ: "+7",
+  TD: "+235", CL: "+56", CN: "+86", CY: "+357", SG: "+65", CO: "+57", KM: "+269", CG: "+242",
+  CD: "+243", KP: "+850", KR: "+82", CI: "+225", CR: "+506", HR: "+385", CU: "+53", CW: "+599",
+  DK: "+45", DJ: "+253", DM: "+1", EG: "+20", SV: "+503", AE: "+971", EC: "+593", ER: "+291",
+  SK: "+421", SI: "+386", ES: "+34", US: "+1", EE: "+372", SZ: "+268", ET: "+251", FJ: "+679",
+  PH: "+63", FI: "+358", FR: "+33", GA: "+241", GM: "+220", GH: "+233", GE: "+995", GI: "+350",
+  GD: "+1", GR: "+30", GL: "+299", GP: "+590", GU: "+1", GT: "+502", GG: "+44", GY: "+592",
+  GF: "+594", GN: "+224", GQ: "+240", GW: "+245", HT: "+509", HN: "+504", HK: "+852", HU: "+36",
+  YE: "+967", CX: "+61", IM: "+44", NF: "+672", AX: "+358", KY: "+1", CC: "+61", CK: "+682",
+  FO: "+298", FK: "+500", MP: "+1", MH: "+692", SB: "+677", TC: "+1", VG: "+1", VI: "+1",
+  IN: "+91", ID: "+62", IR: "+98", IQ: "+964", IE: "+353", IS: "+354", IL: "+972", IT: "+39",
+  JM: "+1", JP: "+81", JE: "+44", JO: "+962", KI: "+686", KW: "+965", LA: "+856", LS: "+266",
+  LV: "+371", LB: "+961", LR: "+231", LY: "+218", LI: "+423", LT: "+370", LU: "+352", MO: "+853",
+  MK: "+389", MG: "+261", MY: "+60", MW: "+265", MV: "+960", ML: "+223", MT: "+356", MA: "+212",
+  MQ: "+596", MU: "+230", MR: "+222", YT: "+262", MX: "+52", MM: "+95", FM: "+691", MZ: "+258",
+  MD: "+373", MC: "+377", MN: "+976", ME: "+382", MS: "+1", NA: "+264", NR: "+674", NP: "+977",
+  NI: "+505", NE: "+227", NG: "+234", NU: "+683", NO: "+47", NC: "+687", NZ: "+64", OM: "+968",
+  NL: "+31", BQ: "+599", PW: "+680", PS: "+970", PA: "+507", PG: "+675", PK: "+92", PY: "+595",
+  PE: "+51", PF: "+689", PL: "+48", PR: "+1", PT: "+351", KE: "+254", KG: "+996", GB: "+44",
+  CF: "+236", DO: "+1", CZ: "+420", RE: "+262", RO: "+40", RW: "+250", RU: "+7", EH: "+212",
+  WS: "+685", AS: "+1", SM: "+378", SH: "+290", LC: "+1", BL: "+590", KN: "+1", MF: "+590",
+  PM: "+508", ST: "+239", VC: "+1", SN: "+221", SL: "+232", RS: "+381", SC: "+248", SY: "+963",
+  SO: "+252", LK: "+94", SD: "+249", SS: "+211", SE: "+46", CH: "+41", SR: "+597", SJ: "+47",
+  TH: "+66", TW: "+886", TJ: "+992", TZ: "+255", IO: "+246", TL: "+670", TG: "+228", TK: "+690",
+  TO: "+676", TT: "+1", TN: "+216", TM: "+993", TR: "+90", TV: "+688", UA: "+380", UG: "+256",
+  UY: "+598", UZ: "+998", VU: "+678", VA: "+39", VE: "+58", VN: "+84", WF: "+681", ZM: "+260",
+  ZW: "+263"
+};
+
+const DDI_OPTIONS = [...COUNTRY_OPTIONS]
   .filter((c) => COUNTRY_DDI_MAP[c.value])
+  .sort((a, b) => a.value.localeCompare(b.value))
   .map((c) => ({ code: COUNTRY_DDI_MAP[c.value], country: c.value, label: `${c.value} (${COUNTRY_DDI_MAP[c.value]})` }));
 
 function getFullPhone() {
@@ -484,6 +529,15 @@ const STEPS = [
     },
     fields: [
       {
+        id: "cpf",
+        label: { pt: "CPF *", en: "CPF *", es: "CPF *" },
+        type: "text",
+        required: true,
+        full: true,
+        mask: "cpf",
+        validateCpf: true,
+      },
+      {
         id: "fullName",
         label: { pt: "Nome Completo *", en: "Full Name *", es: "Nombre Completo *" },
         type: "text",
@@ -497,14 +551,6 @@ const STEPS = [
         required: true,
         full: true,
         onlyFor: "PJ",
-      },
-      {
-        id: "cpf",
-        label: { pt: "CPF *", en: "CPF *", es: "CPF *" },
-        type: "text",
-        required: true,
-        mask: "cpf",
-        validateCpf: true,
       },
       {
         id: "estrangeiro",
@@ -662,9 +708,21 @@ const STEPS = [
           full: true
         }
       ],
+      cancellationLink: {
+        url: "/docs/politica-de-cancelamento.pdf",
+        downloadName: "Politica_de_Cancelamento_Full_Gauge.pdf",
+        label: {
+          pt: "Leia a Política de Cancelamento",
+          en: "Read Cancellation Policy",
+          es: "Leer Política de Cancelación"
+        },
+        mobileLabelKey: "cancellationLinkMobileLabel"
+      },
       termsLink: {
         url: "/docs/termo-de-uso.pdf",
-        label: { pt: "Leia os Termos de Uso", en: "Read Terms of Use", es: "Leer Términos de Uso" }
+        downloadName: "Termos_de_Uso_Full_Gauge.pdf",
+        label: { pt: "Leia os Termos de Uso", en: "Read Terms of Use", es: "Leer Términos de Uso" },
+        mobileLabelKey: "termsLinkMobileLabel"
     },
   },
   {
@@ -705,7 +763,6 @@ function getRegistrationSteps() {
 let pendingAction = null;
 let isFetchingTurmas = false;
 let turmasLoadFailed = false;
-let isFetchingModulos = false;
 let isFetchingEmpresas = false;
 let isValidatingToken = false;
 let isSubmittingForm = false;
@@ -777,6 +834,7 @@ const cepAutofillValues = {};
 let cpfCnpjLookupTimer = null;
 let cpfCnpjLookupSequence = 0;
 let lastLookedUpCpfCnpj = "";
+const cpfCnpjLockedFields = new Set();
 
 // ─── Utilitários ──────────────────────────────────────────────────────────────
 function t(key) {
@@ -1022,6 +1080,15 @@ function setCepHelper(message, state = "") {
   helper.className = `helper cep-helper${state ? ` cep-helper--${state}` : ""}`;
 }
 
+function syncCountryAutocomplete(id) {
+  if (id !== "paisCobranca") return;
+  const searchEl = document.getElementById("paisCobrancaSearch");
+  const selectEl = document.getElementById("paisCobranca");
+  if (!searchEl || !selectEl) return;
+  searchEl.value = selectEl.value ? getCountryLabel(selectEl.value) : "";
+  searchEl.disabled = Boolean(selectEl.disabled);
+}
+
 function setAddressFieldValue(id, value) {
   if (!value) return;
   const currentValue = formData[id] || "";
@@ -1029,7 +1096,10 @@ function setAddressFieldValue(id, value) {
   formData[id] = value;
   cepAutofillValues[id] = value;
   const field = document.getElementById(id);
-  if (field) field.value = value;
+  if (field) {
+    field.value = value;
+    syncCountryAutocomplete(id);
+  }
 }
 
 async function lookupCep(value) {
@@ -1135,22 +1205,42 @@ function setCpfHelper(message, state = "") {
   helper.className = `helper cep-helper${state ? ` cep-helper--${state}` : ""}`;
 }
 
+function unlockCpfCnpjAutofillFields() {
+  for (const id of cpfCnpjLockedFields) {
+    const el = document.getElementById(id);
+    if (el) {
+      el.disabled = false;
+      syncCountryAutocomplete(id);
+    }
+    document.getElementById(`field-wrap-${id}`)?.classList.remove("field-wrap--locked");
+  }
+  cpfCnpjLockedFields.clear();
+}
+
 function setAutofillFieldValue(id, value) {
   const trimmed = String(value ?? "").trim();
   if (!trimmed) return false;
   formData[id] = trimmed;
+  cpfCnpjLockedFields.add(id);
   clearRequiredEmptyState(id);
   const el = document.getElementById(id);
   if (el) {
     el.value = trimmed;
+    el.disabled = true;
     el.classList.remove("invalid");
+    syncCountryAutocomplete(id);
   }
-  document.getElementById(`field-wrap-${id}`)?.classList.remove("invalid-group");
+  const wrap = document.getElementById(`field-wrap-${id}`);
+  if (wrap) {
+    wrap.classList.remove("invalid-group");
+    wrap.classList.add("field-wrap--locked");
+  }
   return true;
 }
 
 function applyCpfCnpjAutofill(data) {
   if (!data || data.exists !== true) return;
+  unlockCpfCnpjAutofillFields();
 
   setAutofillFieldValue("fullName", data.nome);
   if (formData.tipoPessoa === "PJ") {
@@ -1200,6 +1290,13 @@ function applyCpfCnpjAutofill(data) {
   const normalizedCountry = normalizeCountryCode(data.pais);
   if (normalizedCountry) setAutofillFieldValue("paisCobranca", normalizedCountry);
 
+  if (supportsForeignerOption()) {
+    cpfCnpjLockedFields.add("estrangeiro");
+    const estrangeiroEl = document.getElementById("estrangeiro");
+    if (estrangeiroEl) estrangeiroEl.disabled = true;
+    document.getElementById("field-wrap-estrangeiro")?.classList.add("field-wrap--locked");
+  }
+
   if (maskedCep && !String(data.endereco || "").trim()) {
     scheduleCepLookup(maskedCep);
   }
@@ -1235,6 +1332,7 @@ async function lookupCpfCnpj(value) {
       applyCpfCnpjAutofill(data);
       setCpfHelper(t("cpfCnpjFound"), "success");
     } else {
+      unlockCpfCnpjAutofillFields();
       setCpfHelper("");
     }
   } catch {
@@ -1247,6 +1345,7 @@ function resetCpfCnpjLookup() {
   cpfCnpjLookupTimer = null;
   cpfCnpjLookupSequence += 1;
   lastLookedUpCpfCnpj = "";
+  unlockCpfCnpjAutofillFields();
   setCpfHelper("");
 }
 
@@ -1256,6 +1355,7 @@ function scheduleCpfCnpjLookup(value, isCnpjField) {
   if (!isValid || isForeigner()) {
     cpfCnpjLookupSequence += 1;
     lastLookedUpCpfCnpj = "";
+    unlockCpfCnpjAutofillFields();
     setCpfHelper("");
     return;
   }
@@ -1330,6 +1430,11 @@ function updateTurmaAvailabilityMessage(value) {
     return;
   }
   const availability = formatTurmaAvailability(option);
+  if (isDirectRegistration() && availability.state === "unknown") {
+    helper.textContent = "";
+    helper.className = "turma-availability-panel";
+    return;
+  }
   helper.textContent = availability.text;
   helper.className = `turma-availability-panel turma-availability-panel--${availability.state}`;
 }
@@ -1356,10 +1461,10 @@ function applyPartnerTurmaSelection(turmaOption) {
 
   formData.turmas = turmaOption.value;
   formData.turmasLocked = true;
-  updateTurmasFieldOptions({ fetchModules: true });
+  updateTurmasFieldOptions();
 }
 
-function updateTurmasFieldOptions({ fetchModules = false } = {}) {
+function updateTurmasFieldOptions() {
   const turmasStep = STEPS.find((s) => s.fields.some((f) => f.id === "turmas"));
   if (!turmasStep) return;
 
@@ -1367,10 +1472,13 @@ function updateTurmasFieldOptions({ fetchModules = false } = {}) {
   if (!field) return;
 
   if (turmasFromPartnerToken) {
-    field.options = [turmasFromPartnerToken];
-    formData.turmas = turmasFromPartnerToken.value;
+    const matched = allTurmasOptions.find((item) => item.value === turmasFromPartnerToken.value);
+    const mergedOption = matched && (turmasFromPartnerToken.availableSlots === null || turmasFromPartnerToken.availableSlots === undefined)
+      ? { ...turmasFromPartnerToken, availableSlots: matched.availableSlots }
+      : turmasFromPartnerToken;
+    field.options = [mergedOption];
+    formData.turmas = mergedOption.value;
     formData.turmasLocked = true;
-    if (fetchModules) fetchModulosData(turmasFromPartnerToken.value);
     return;
   }
 
@@ -1410,6 +1518,115 @@ function renderProgress() {
   }
 }
 
+function attachCountryAutocomplete() {
+  const searchEl = document.getElementById("paisCobrancaSearch");
+  const listEl = document.getElementById("paisCobrancaDropdown");
+  const selectEl = document.getElementById("paisCobranca");
+  if (!searchEl || !listEl || !selectEl) return;
+
+  let activeIndex = -1;
+  let filtered = [];
+
+  const closeList = () => {
+    listEl.hidden = true;
+    searchEl.setAttribute("aria-expanded", "false");
+    activeIndex = -1;
+  };
+
+  const selectCountry = (code) => {
+    selectEl.value = code;
+    searchEl.value = getCountryLabel(code);
+    selectEl.dispatchEvent(new Event("input", { bubbles: true }));
+    closeList();
+  };
+
+  const renderList = (query) => {
+    const normalized = stripAccents(query).trim().toLowerCase();
+    const options = getSortedCountryOptions();
+    filtered = normalized
+      ? options.filter((opt) => {
+          const label = stripAccents(opt.label[currentLang] || opt.label.pt).toLowerCase();
+          return label.includes(normalized) || opt.value.toLowerCase().includes(normalized);
+        })
+      : options;
+
+    activeIndex = filtered.length ? 0 : -1;
+    if (!filtered.length) {
+      listEl.innerHTML = `<li class="country-autocomplete-empty">${escapeHtml(t("countryNoResults"))}</li>`;
+    } else {
+      listEl.innerHTML = filtered
+        .map((opt, idx) => {
+          const label = opt.label[currentLang] || opt.label.pt;
+          return `<li class="country-autocomplete-option${idx === activeIndex ? " is-active" : ""}" role="option" data-value="${escapeHtml(opt.value)}" aria-selected="${idx === activeIndex ? "true" : "false"}">
+            <span>${escapeHtml(label)}</span>
+            <span class="country-autocomplete-code">${escapeHtml(opt.value)}</span>
+          </li>`;
+        })
+        .join("");
+    }
+    listEl.hidden = false;
+    searchEl.setAttribute("aria-expanded", "true");
+  };
+
+  searchEl.addEventListener("focus", () => {
+    if (!searchEl.disabled) renderList(searchEl.value === getCountryLabel(selectEl.value) ? "" : searchEl.value);
+  });
+
+  searchEl.addEventListener("input", () => {
+    searchEl.classList.remove("invalid", "required-empty");
+    if (!searchEl.value.trim() && selectEl.value) {
+      selectEl.value = "";
+      selectEl.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    renderList(searchEl.value);
+  });
+
+  searchEl.addEventListener("keydown", (event) => {
+    if (listEl.hidden && ["ArrowDown", "ArrowUp"].includes(event.key)) {
+      renderList(searchEl.value);
+      return;
+    }
+    if (!filtered.length || listEl.hidden) return;
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      activeIndex = (activeIndex + 1) % filtered.length;
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      activeIndex = (activeIndex - 1 + filtered.length) % filtered.length;
+    } else if (event.key === "Enter" && activeIndex >= 0) {
+      event.preventDefault();
+      selectCountry(filtered[activeIndex].value);
+      return;
+    } else if (event.key === "Escape") {
+      closeList();
+      return;
+    } else {
+      return;
+    }
+    listEl.querySelectorAll(".country-autocomplete-option").forEach((el, idx) => {
+      el.classList.toggle("is-active", idx === activeIndex);
+      el.setAttribute("aria-selected", idx === activeIndex ? "true" : "false");
+    });
+    listEl.children[activeIndex]?.scrollIntoView({ block: "nearest" });
+  });
+
+  listEl.addEventListener("mousedown", (event) => {
+    const optionEl = event.target.closest(".country-autocomplete-option");
+    if (!optionEl) return;
+    event.preventDefault();
+    selectCountry(optionEl.dataset.value);
+  });
+
+  searchEl.addEventListener("blur", () => {
+    closeList();
+    searchEl.value = selectEl.value ? getCountryLabel(selectEl.value) : "";
+  });
+
+  selectEl.addEventListener("input", () => {
+    searchEl.value = selectEl.value ? getCountryLabel(selectEl.value) : "";
+  });
+}
+
 function renderFields() {
   const step = STEPS[currentStep];
   const container = document.getElementById("formFields");
@@ -1430,10 +1647,8 @@ function renderFields() {
   let checkboxesInitiallyDisabled = false;
 
   if (isTermsStep && step.termsLink) {
-    const termsLinkAttrs = isMobileDevice()
-      ? `download="Termos_de_Uso_Full_Gauge.pdf"`
-      : `target="_blank" rel="noopener noreferrer"`;
-    const termsLinkIcon = isMobileDevice()
+    const mobile = isMobileDevice();
+    const docIcon = mobile
       ? `<svg class="terms-link-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path d="M12 3v10"></path>
           <path d="M8 11l4 4 4-4"></path>
@@ -1445,11 +1660,22 @@ function renderFields() {
           <path d="M9 13h6"></path>
           <path d="M9 17h6"></path>
         </svg>`;
-    termsLinkHtml = `<div class="field-wrap full">
-      <a href="${step.termsLink.url}" ${termsLinkAttrs} id="termsLink" class="terms-link-btn" style="display: inline-flex; align-items: center; gap: 0.55rem; margin-bottom: 1rem;" aria-label="${isMobileDevice() ? t("termsLinkMobileLabel") : (step.termsLink.label[currentLang] || step.termsLink.label.pt)}">
-        ${termsLinkIcon}
-        <span>${isMobileDevice() ? t("termsLinkMobileLabel") : (step.termsLink.label[currentLang] || step.termsLink.label.pt)}</span>
-      </a>
+    const renderDocLink = (linkConfig, id) => {
+      if (!linkConfig) return "";
+      const linkText = mobile
+        ? t(linkConfig.mobileLabelKey)
+        : (linkConfig.label[currentLang] || linkConfig.label.pt);
+      const attrs = mobile
+        ? `download="${escapeHtml(linkConfig.downloadName || "documento.pdf")}"`
+        : `target="_blank" rel="noopener noreferrer"`;
+      return `<a href="${escapeHtml(linkConfig.url)}" ${attrs} id="${id}" class="terms-link-btn" style="display: inline-flex; align-items: center; gap: 0.55rem;" aria-label="${escapeHtml(linkText)}">
+        ${docIcon}
+        <span>${escapeHtml(linkText)}</span>
+      </a>`;
+    };
+    termsLinkHtml = `<div class="field-wrap full" style="display: flex; flex-direction: column; align-items: flex-start; gap: 0.75rem; margin-bottom: 1rem;">
+      ${renderDocLink(step.cancellationLink, "cancellationPolicyLink")}
+      ${renderDocLink(step.termsLink, "termsLink")}
     </div>`;
     if (!formData.termsLinkVisited) {
       checkboxesInitiallyDisabled = true;
@@ -1464,7 +1690,7 @@ function renderFields() {
     ? `<div class="payment-step-summary payment-step-summary--detailed full">
         <div class="payment-step-summary-heading">${t("paymentSummary")}</div>
         <div class="payment-step-summary-grid">
-          <div><span>${t("selectedClass")}</span><strong>${escapeHtml(getSelectedTurma()?.label || "-")}</strong></div>
+          <div><span>${t("selectedClass")}</span><strong>${escapeHtml(getSelectedTurma()?.label || formData.turmas || "-")}</strong></div>
           <div><span>${t("requestedSlots")}</span><strong>${getRequestedSlots()}</strong></div>
           <div><span>${t("amountPerSlot")}</span><strong id="paymentAmountPerSlot">${t("loading")}</strong></div>
           <div class="payment-step-total"><span>${t("totalAmount")}</span><strong id="paymentTotalAmount">${t("loading")}</strong></div>
@@ -1489,7 +1715,7 @@ function renderFields() {
       if (f.onlyFor && formData.tipoPessoa !== f.onlyFor) return "";
       if (f.id === "vagasDesejadas" && !formData.turmas) return "";
       if (f.id === "vagasDesejadas" && selectedTurmaHasNoSeats()) return "";
-      if (f.id === "empresa" && formData.tipoPessoa !== "PARCEIRO") return "";
+      if (f.id === "empresa") return "";
       const fieldType = (f.id === "empresa" && formData.relacao === "GERAL") ? "text" : f.type;
 
       const foreigner = isForeigner();
@@ -1515,8 +1741,8 @@ function renderFields() {
       const fullClass = f.full ? "full" : "";
 
       if (fieldType === "select") {
-        const isLoading = (f.id === "turmas" && isFetchingTurmas) || (f.id === "modulos" && isFetchingModulos) || (f.id === "empresa" && isFetchingEmpresas);
-        const isLocked = (f.id === "empresa" && formData.empresaLocked) || (f.id === "turmas" && formData.turmasLocked);
+        const isLoading = (f.id === "turmas" && isFetchingTurmas) || (f.id === "empresa" && isFetchingEmpresas);
+        const isLocked = (f.id === "empresa" && formData.empresaLocked) || (f.id === "turmas" && formData.turmasLocked) || cpfCnpjLockedFields.has(f.id);
         const helperText = f.id === "turmas" && formData.turmasLocked ? `<p class="helper helper--locked">${t("partnerClassLocked")}</p>` : "";
         
         if (f.multiple && !isLoading) {
@@ -1577,7 +1803,7 @@ function renderFields() {
         }
 
         const placeholder = isLoading ? t("loading") : t("selectOption");
-        let selectOptions = f.options || [];
+        let selectOptions = f.id === "paisCobranca" ? getSortedCountryOptions() : (f.options || []);
         if (f.id === "vagasDesejadas" && formData.tipoPessoa === "PJ" && formData.turmas) {
           const selectedClass = (STEPS.find((step) => step.fields.some((item) => item.id === "turmas"))?.fields.find((item) => item.id === "turmas")?.options || [])
             .find((option) => typeof option === "object" && option.value === formData.turmas);
@@ -1606,9 +1832,10 @@ function renderFields() {
           ? selectOptions.find((item) => typeof item === "object" && item.value === val)
           : null;
         const selectedAvailability = selectedTurma ? formatTurmaAvailability(selectedTurma) : null;
+        const hideDirectUnknownAvailability = isDirectRegistration() && selectedAvailability?.state === "unknown";
         let turmaAvailabilityContent = "";
         let turmaAvailabilityStateClass = "";
-        if (f.id === "turmas") {
+        if (f.id === "turmas" && !hideDirectUnknownAvailability) {
           if (selectedAvailability) {
             turmaAvailabilityStateClass = ` turma-availability-panel--${selectedAvailability.state}`;
             turmaAvailabilityContent = escapeHtml(selectedAvailability.text);
@@ -1623,7 +1850,7 @@ function renderFields() {
             turmaAvailabilityContent = "Selecione uma turma para consultar as vagas.";
           }
         }
-        const turmaAvailability = f.id === "turmas"
+        const turmaAvailability = f.id === "turmas" && !hideDirectUnknownAvailability
           ? `<div id="turma-availability-helper" class="turma-availability-panel${turmaAvailabilityStateClass}" aria-live="polite">${turmaAvailabilityContent}</div>`
           : "";
         const waitingList = f.id === "turmas" && selectedAvailability?.state === "empty"
@@ -1636,13 +1863,21 @@ function renderFields() {
               ${formData.tipoPessoa === "PJ" ? `<p class="helper waiting-list-note waiting-list-pj-note" id="waiting-list-pj-note">${t("waitingListPjNotice")}</p>` : ""}
             </div>`
           : "";
-        return `<div class="field-wrap ${fullClass} ${isLoading ? 'loading-select' : ''} ${isLocked ? 'field-wrap--locked' : ''}">
+        const selectHtml = `<select id="${f.id}" name="${f.id}"${f.id === "paisCobranca" ? ' class="country-autocomplete-select" tabindex="-1" aria-hidden="true"' : ""}${isRequiredField(f) ? " required" : ""}${isLoading || isLocked ? " disabled" : ""}>
+            <option value="">${placeholder}</option>${opts}
+          </select>`;
+        const selectControlHtml = f.id === "turmas" && !hideDirectUnknownAvailability
+          ? `<div class="turma-select-row">${selectHtml}${turmaAvailability}</div>`
+          : f.id === "paisCobranca"
+            ? `<div class="country-autocomplete" id="paisCobrancaAutocomplete">
+                <input type="text" id="paisCobrancaSearch" class="country-autocomplete-input" value="${escapeHtml(val ? getCountryLabel(val) : "")}" placeholder="${escapeHtml(t("countrySearchPlaceholder"))}" aria-label="${escapeHtml(t("countrySearchLabel"))}" aria-autocomplete="list" aria-controls="paisCobrancaDropdown" aria-expanded="false" role="combobox" autocomplete="off"${isLoading || isLocked ? " disabled" : ""}>
+                <ul id="paisCobrancaDropdown" class="country-autocomplete-list" role="listbox" hidden></ul>
+                ${selectHtml}
+              </div>`
+            : selectHtml;
+        return `<div class="field-wrap ${fullClass} ${isLoading ? 'loading-select' : ''} ${isLocked ? 'field-wrap--locked' : ''}" id="field-wrap-${f.id}">
           <label for="${f.id}">${fieldLabel}</label>
-          ${f.id === "turmas" ? `<div class="turma-select-row"><select id="${f.id}" name="${f.id}"${isRequiredField(f) ? " required" : ""}${isLoading || isLocked ? " disabled" : ""}>
-            <option value="">${placeholder}</option>${opts}
-          </select>${turmaAvailability}</div>` : `<select id="${f.id}" name="${f.id}"${isRequiredField(f) ? " required" : ""}${isLoading || isLocked ? " disabled" : ""}>
-            <option value="">${placeholder}</option>${opts}
-          </select>`}
+          ${selectControlHtml}
           ${helperText}${f.id === "turmas" ? waitingList : ""}
         </div>`;
       }
@@ -1674,8 +1909,9 @@ function renderFields() {
       if (fieldType === "checkbox") {
         const isChecked = f.id === "estrangeiro" ? isForeigner() : val === true;
         const checked = isChecked ? " checked" : "";
-        const disabledAttr = checkboxesInitiallyDisabled ? "disabled" : ""; // Aplica o disabled aqui
-        return `<div class="field-wrap ${fullClass}" id="field-wrap-${f.id}">
+        const isLocked = cpfCnpjLockedFields.has(f.id);
+        const disabledAttr = checkboxesInitiallyDisabled || isLocked ? "disabled" : ""; // Aplica o disabled aqui
+        return `<div class="field-wrap ${fullClass}${isLocked ? " field-wrap--locked" : ""}" id="field-wrap-${f.id}">
           <div class="checkbox-group">
             <label class="checkbox-chip${isChecked ? " checkbox-chip--selected" : ""}" for="${f.id}">
               <input type="checkbox" id="${f.id}" name="${f.id}" ${checked} ${isRequiredField(f) ? "required" : ""} ${disabledAttr}>
@@ -1693,12 +1929,14 @@ function renderFields() {
       const cpfHelper = f.id === "cpf"
         ? `<p id="cpf-helper" class="helper cep-helper" aria-live="polite"></p>`
         : "";
+      const isInputLocked = cpfCnpjLockedFields.has(f.id);
       const phoneInputHtml = `<input
           type="${fieldType}"
           id="${f.id}"
           name="${f.id}"
           value="${escapeHtml(f.uppercase ? val.toUpperCase() : val)}"
           ${isRequiredField(f) ? "required" : ""}
+          ${isInputLocked ? "disabled" : ""}
           ${(f.validateEmail || f.validateToken || (!foreigner && (f.validateCpf || isCnpjField || f.validateCep)) || f.validatePhone) ? `aria-describedby="${errorId}"` : ""}
           autocomplete="off"
           ${f.uppercase ? 'style="text-transform: uppercase;"' : ''}>`;
@@ -1711,7 +1949,7 @@ function renderFields() {
             ${phoneInputHtml}
           </div>`
         : phoneInputHtml;
-      return `<div class="field-wrap ${fullClass}" id="field-wrap-${f.id}">
+      return `<div class="field-wrap ${fullClass}${isInputLocked ? " field-wrap--locked" : ""}" id="field-wrap-${f.id}">
         <label for="${f.id}">${fieldLabel}</label>
         ${fieldControlHtml}
         ${(f.validateEmail || f.validateToken || (!foreigner && (f.validateCpf || isCnpjField || f.validateCep)) || f.validatePhone || isNifField) ? `<span class="input-error-msg" id="${errorId}" role="alert"></span>` : ""}
@@ -1722,6 +1960,7 @@ function renderFields() {
 
   mountTurnstileWidget();
   loadPaymentTaxes();
+  attachCountryAutocomplete();
   document.getElementById("retryTurmasBtn")?.addEventListener("click", fetchTurmasData);
 
   // === EVENT LISTENERS (corrigido) ===
@@ -1942,35 +2181,43 @@ function renderFields() {
       });
   }
 
+  const attachDocLinkHandler = (elementId, linkConfig, onVisit = null) => {
+    const el = document.getElementById(elementId);
+    if (!el || !linkConfig) return;
+    el.addEventListener("click", async (event) => {
+      if (onVisit) onVisit();
+      if (!isMobileDevice()) return;
+
+      event.preventDefault();
+      try {
+        const response = await fetch(linkConfig.url);
+        const blob = await response.blob();
+        const blobUrl = URL.createObjectURL(blob);
+        const downloadLink = document.createElement("a");
+        downloadLink.href = blobUrl;
+        downloadLink.download = linkConfig.downloadName || "documento.pdf";
+        document.body.appendChild(downloadLink);
+        downloadLink.click();
+        downloadLink.remove();
+        URL.revokeObjectURL(blobUrl);
+        showStatus(t("termsDownloaded"), "success");
+      } catch (error) {
+        console.error("Erro ao baixar o PDF:", error);
+      }
+    });
+  };
+
+  if (isTermsStep && step.cancellationLink) {
+    attachDocLinkHandler("cancellationPolicyLink", step.cancellationLink);
+  }
+
   // Add event listener for termsLink if it exists and hasn't been visited yet
   if (isTermsStep && step.termsLink && !formData.termsLinkVisited) {
-    const termsLinkEl = document.getElementById("termsLink");
-    if (termsLinkEl) {
-      termsLinkEl.addEventListener("click", async (event) => {
-        formData.termsLinkVisited = true;
-        clearStatus();
-        render(); // Re-render to enable checkboxes
-
-        if (!isMobileDevice()) return;
-
-        event.preventDefault();
-        try {
-          const response = await fetch(step.termsLink.url);
-          const blob = await response.blob();
-          const blobUrl = URL.createObjectURL(blob);
-          const downloadLink = document.createElement("a");
-          downloadLink.href = blobUrl;
-          downloadLink.download = "Termos_de_Uso_Full_Gauge.pdf";
-          document.body.appendChild(downloadLink);
-          downloadLink.click();
-          downloadLink.remove();
-          URL.revokeObjectURL(blobUrl);
-          showStatus(t("termsDownloaded"), "success");
-        } catch (error) {
-          console.error("Erro ao baixar o PDF dos termos:", error);
-        }
-      });
-    }
+    attachDocLinkHandler("termsLink", step.termsLink, () => {
+      formData.termsLinkVisited = true;
+      clearStatus();
+      render(); // Re-render to enable checkboxes
+    });
   }
 }
 
@@ -2123,6 +2370,9 @@ function validateCurrentStep() {
       if (isRequiredField(f) && isEmpty) {
         el.classList.add("invalid");
         el.classList.add("required-empty");
+        if (f.id === "paisCobranca") {
+          document.getElementById("paisCobrancaSearch")?.classList.add("invalid", "required-empty");
+        }
         valid = false;
         return;
       }
@@ -2266,7 +2516,7 @@ async function goNext() {
   if (currentStep < getRegistrationSteps().length - 1) {
     currentStep++;
     if (STEPS[currentStep]?.fields?.some((f) => f.id === "turmas")
-      && !turmasFromPartnerToken
+      && (!turmasFromPartnerToken || turmasFromPartnerToken.availableSlots === null)
       && !allTurmasOptions.length
       && !isFetchingTurmas) {
       fetchTurmasData();
@@ -2869,38 +3119,64 @@ async function fetchEmpresasData() {
   }
 }
 
-async function fetchModulosData(classId) {
-  isFetchingModulos = true;
-  const modulosStep = STEPS.find(s => s.fields.some(f => f.id === 'modulos'));
-  if (STEPS[currentStep] === modulosStep) renderFields();
+function hydratePrefillFormData(rawData, requestedStep) {
+  const data = { ...rawData };
 
-  try {
-    const response = await fetch(`/api/modulos?classId=${classId}&v=${Date.now()}`);
+  if (data.relacao === "PF" || data.relacao === "PJ") {
+    if (!data.tipoPessoa) data.tipoPessoa = data.relacao;
+    data.relacao = "GERAL";
+  } else if (!data.relacao && data.tipoPessoa) {
+    if (data.tipoPessoa === "Enviado corporativo") data.relacao = "TOKEN";
+    else if (data.tipoPessoa === "PARCEIRO") data.relacao = "PARCEIRO";
+    else data.relacao = "GERAL";
+  }
 
-    if (response.ok) {
-      const data = await response.json();
-      if (modulosStep) {
-        const field = modulosStep.fields.find(f => f.id === 'modulos');
-        
-        // Mapeia os dados vindo da API (ajuste as chaves conforme o retorno do seu backend)
-        const modulosData = Array.isArray(data) ? data : (Array.isArray(data.data) ? data.data : []);
-        field.options = modulosData.length > 0
-          ? modulosData.map((m) => ({
-              value: m.id || m.FG_MODULEID,
-              label: (m.id || m.FG_MODULEID) + " - " + (m.name || m.NAME),
-              description: m.description || m.DESCRIPTION || ""
-            }))
-          : [];
-          
-        if (STEPS[currentStep] === modulosStep) renderFields();
+  if (data.paisCobranca) {
+    const normalizedCountry = normalizeCountryCode(data.paisCobranca);
+    if (normalizedCountry) data.paisCobranca = normalizedCountry;
+  }
+
+  if (data.tipoPessoa === "PJ" && data.estrangeiro === undefined && data.paisCobranca && data.paisCobranca !== "BR") {
+    data.estrangeiro = true;
+  }
+
+  formData = data;
+  const foreigner = isForeigner();
+
+  if (!foreigner) {
+    if (formData.estadoCobranca) {
+      const uf = normalizeBrazilState(formData.estadoCobranca);
+      if (uf) formData.estadoCobranca = uf;
+    }
+    if (formData.cepCobranca) {
+      formData.cepCobranca = applyMask(String(formData.cepCobranca), "cep");
+    }
+    if (formData.telefone) {
+      formData.telefone = formatPhoneForAutofill(formData.telefone);
+    }
+    if (formData.cpf) {
+      formData.cpf = applyMask(String(formData.cpf), formData.tipoPessoa === "PJ" ? "cnpj" : "cpf");
+    }
+  }
+
+  const steps = getRegistrationSteps();
+  const targetStep = Math.max(0, Math.min((Number(requestedStep) || 4) - 1, steps.length - 1));
+
+  if (formData.tipoPessoa === "PJ" && targetStep >= 3 && !formData.vagasDesejadas) {
+    formData.vagasDesejadas = "1";
+  }
+
+  const termsStepIndex = STEPS.findIndex((s) => !!s.termsLink);
+  if (termsStepIndex !== -1 && targetStep > termsStepIndex) {
+    if (formData.termsLinkVisited === undefined) formData.termsLinkVisited = true;
+    for (const field of STEPS[termsStepIndex].fields) {
+      if (field.type === "checkbox" && field.required && formData[field.id] === undefined) {
+        formData[field.id] = true;
       }
     }
-  } catch (err) {
-    console.error("Erro ao carregar módulos:", err);
-  } finally {
-    isFetchingModulos = false;
-    if (STEPS[currentStep] === modulosStep) renderFields();
   }
+
+  return targetStep;
 }
 
 // ─── Inicialização ────────────────────────────────────────────────────────────
@@ -2931,11 +3207,9 @@ async function init() {
           });
         }
         if (prefill.data && typeof prefill.data === "object") {
-          formData = { ...prefill.data };
+          const targetStep = hydratePrefillFormData(prefill.data, prefill.step);
           await fetchTurmasData();
-          const steps = getRegistrationSteps();
-          const requestedStep = Number(prefill.step) || 4;
-          currentStep = Math.max(0, Math.min(requestedStep - 1, steps.length - 1));
+          currentStep = targetStep;
         }
       } else {
         prefillError = "Link inválido ou expirado. Preencha os dados manualmente.";

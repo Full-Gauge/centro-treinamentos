@@ -224,7 +224,7 @@ A tabela `payment_orders` mantém a reserva/cadastro local e usa `payment_refere
 - `POST /api/payment-link`
 - `POST /api/webhooks/ipag/payment-confirmed`
 - `GET /api/payment-status?reference=...`
-- `POST /api/prefill-link` (autenticada via `x-api-key` / `ADMIN_ACCESS_TOKEN`; grava no `URL_SHORTENER_KV` os dados das etapas anteriores e retorna link `?prefill=...` para abrir direto na etapa configurada, padrão etapa 4)
+- `POST /api/prefill-link` (autenticada via `x-api-key` / `ADMIN_ACCESS_TOKEN`; grava no `URL_SHORTENER_KV` os dados das etapas anteriores e retorna link `?prefill=...` para abrir direto na etapa configurada, padrão etapa `4` — Termo de Inscrição — ou `5` / `"pagamento"` para abrir direto na Etapa 5 — Pagamento, assumindo termos aceitos e `vagasDesejadas: "1"` para PJ quando omitidos, como no fluxo de vaga conquistada na Lista de Espera)
 - `GET /api/prefill?code=...` (retorna os dados pré-preenchidos salvos no KV para o portal)
 
 O ambiente dev usa o binding D1 `PAYMENTS_DB`. As migrations devem ser aplicadas antes do deploy:

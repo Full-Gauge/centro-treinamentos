@@ -6,10 +6,12 @@ const PREFILL_ALLOWED_FIELDS = [
   "fullName",
   "cpf",
   "telefone",
+  "telefoneDdi",
   "email",
   "segmento",
   "atuacao",
   "empresa",
+  "cidade",
   "token",
   "paisCobranca",
   "cepCobranca",
@@ -20,8 +22,38 @@ const PREFILL_ALLOWED_FIELDS = [
   "complementoCobranca",
   "estadoCobranca",
   "turmas",
-  "vagasDesejadas"
+  "vagasDesejadas",
+  "formaPagamento",
+  "termImage",
+  "termCosts",
+  "termsLinkVisited"
 ];
+
+const PREFILL_BOOLEAN_FIELDS = new Set([
+  "estrangeiro",
+  "termImage",
+  "termCosts",
+  "termsLinkVisited"
+]);
+
+function parseBoolean(value) {
+  if (typeof value === "boolean") return value;
+  const normalized = String(value ?? "").trim().toLowerCase();
+  if (["true", "1", "sim", "yes"].includes(normalized)) return true;
+  if (["false", "0", "nao", "não", "no", ""].includes(normalized)) return false;
+  return Boolean(value);
+}
+
+function resolvePrefillStep(rawStep) {
+  if (typeof rawStep === "string") {
+    const normalized = rawStep.trim().toLowerCase();
+    if (["pagamento", "payment"].includes(normalized)) return 5;
+    if (["termos", "termo", "terms"].includes(normalized)) return 4;
+    if (["turmas", "turma", "class", "classes"].includes(normalized)) return 3;
+  }
+  const parsed = Number(rawStep ?? 4);
+  return Number.isInteger(parsed) ? Math.max(1, Math.min(5, parsed)) : 4;
+}
 
 function jsonResponse(payload, status = 200) {
   return new Response(JSON.stringify(payload), {
@@ -44,13 +76,13 @@ function isAuthorized(request, env) {
   return false;
 }
 
-function sanitizePrefillData(source) {
+function sanitizePrefillData(source, step = 4) {
   const sanitized = {};
   for (const field of PREFILL_ALLOWED_FIELDS) {
     const value = source[field];
     if (value === undefined || value === null) continue;
-    if (field === "estrangeiro") {
-      sanitized.estrangeiro = Boolean(value);
+    if (PREFILL_BOOLEAN_FIELDS.has(field)) {
+      sanitized[field] = parseBoolean(value);
     } else {
       sanitized[field] = String(value).trim();
     }
@@ -63,10 +95,33 @@ function sanitizePrefillData(source) {
     }
   }
 
-  if (!sanitized.relacao && sanitized.tipoPessoa) {
+  if (!sanitized.fullName && source.nome !== undefined && source.nome !== null) {
+    const nome = String(source.nome).trim();
+    if (nome) sanitized.fullName = nome;
+  }
+
+  if (!sanitized.turmas && source.turma !== undefined && source.turma !== null) {
+    const turma = String(source.turma).trim();
+    if (turma) sanitized.turmas = turma;
+  }
+
+  if (sanitized.relacao === "PF" || sanitized.relacao === "PJ") {
+    if (!sanitized.tipoPessoa) sanitized.tipoPessoa = sanitized.relacao;
+    sanitized.relacao = "GERAL";
+  } else if (!sanitized.relacao && sanitized.tipoPessoa) {
     if (sanitized.tipoPessoa === "Enviado corporativo") sanitized.relacao = "TOKEN";
     else if (sanitized.tipoPessoa === "PARCEIRO") sanitized.relacao = "PARCEIRO";
     else sanitized.relacao = "GERAL";
+  }
+
+  if (step >= 4 && sanitized.tipoPessoa === "PJ" && !sanitized.vagasDesejadas) {
+    sanitized.vagasDesejadas = "1";
+  }
+
+  if (step >= 5) {
+    if (sanitized.termsLinkVisited === undefined) sanitized.termsLinkVisited = true;
+    if (sanitized.termImage === undefined) sanitized.termImage = true;
+    if (sanitized.termCosts === undefined) sanitized.termCosts = true;
   }
 
   return sanitized;
@@ -97,9 +152,8 @@ export async function handlePrefillLinkCreateRequest(request, env) {
     return jsonResponse({ error: "Dados de pré-preenchimento inválidos." }, 400);
   }
 
-  const data = sanitizePrefillData(source);
-  const rawStep = Number(body?.step ?? 4);
-  const step = Number.isInteger(rawStep) ? Math.max(1, Math.min(5, rawStep)) : 4;
+  const step = resolvePrefillStep(body?.step);
+  const data = sanitizePrefillData(source, step);
   const lang = ["pt", "en", "es"].includes(String(body?.lang || "").toLowerCase())
     ? String(body.lang).toLowerCase()
     : null;

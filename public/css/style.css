@@ -1323,7 +1323,8 @@ body[data-theme="dark"] .status-message.error {
   pointer-events: none;
 }
 
-.field-wrap--locked select:disabled {
+.field-wrap--locked select:disabled,
+.field-wrap--locked input:disabled {
   cursor: not-allowed;
   opacity: 0.78;
   background: color-mix(in srgb, var(--fg-green-100) 58%, var(--panel));
@@ -1812,4 +1813,74 @@ body[data-theme="dark"] .waiting-list-note {
 .payment-tax-loading .payment-awaiting-loader {
   border-color: var(--line-200);
   border-top-color: var(--fg-green-500);
+}
+
+.country-autocomplete {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.country-autocomplete-select {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.country-autocomplete-list {
+  position: absolute;
+  top: 44px;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  max-height: 220px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0.3rem;
+  list-style: none;
+  background: var(--panel);
+  border: 1px solid var(--line-200);
+  border-radius: 12px;
+  box-shadow: var(--shadow-1);
+}
+
+.country-autocomplete-list[hidden] {
+  display: none;
+}
+
+.country-autocomplete-option {
+  padding: 0.5rem 0.7rem;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.92rem;
+}
+
+.country-autocomplete-option:hover,
+.country-autocomplete-option.is-active {
+  background: var(--fg-green-100);
+  color: var(--fg-green-700);
+}
+
+.country-autocomplete-code {
+  font-size: 0.78rem;
+  opacity: 0.7;
+  font-weight: 600;
+}
+
+.country-autocomplete-empty {
+  padding: 0.55rem 0.7rem;
+  font-size: 0.88rem;
+  color: var(--ink-500);
 }

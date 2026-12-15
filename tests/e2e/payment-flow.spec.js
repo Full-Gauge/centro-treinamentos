@@ -211,8 +211,14 @@ test.describe("fluxo de pagamento", () => {
       });
       let registrationPayload;
       let paymentRequests = 0;
+      let modulosRequests = 0;
       let popups = 0;
       page.on("popup", () => popups++);
+      await page.unroute("**/api/modulos**");
+      await page.route("**/api/modulos**", (route) => {
+        modulosRequests++;
+        return route.fulfill({ json: [] });
+      });
       await page.route("**/api/payment-link", (route) => {
         paymentRequests++;
         return route.fulfill({ status: 500, json: {} });
@@ -229,8 +235,7 @@ test.describe("fluxo de pagamento", () => {
       await page.locator("#fullName").fill("Pessoa Teste");
       expect(tokenRequests).toEqual([tokenEndpoint]);
       await page.locator("#cpf").fill("956.863.230-11");
-      if (isToken) await expect(page.locator("#empresa")).toHaveCount(0);
-      else await page.locator("#empresa").selectOption("PAR-TEST");
+      await expect(page.locator("#empresa")).toHaveCount(0);
       await page.locator("#segmento").selectOption("Refrigeração");
       await page.locator("#atuacao").selectOption("Industrial");
       await expect(page.getByLabel("Cidade *", { exact: true })).toHaveCount(1);
@@ -286,6 +291,7 @@ test.describe("fluxo de pagamento", () => {
       expect(registrationPayload.formaPagamento).toBeUndefined();
       expect(registrationPayload.listaEspera).toBeUndefined();
       expect(paymentRequests).toBe(0);
+      expect(modulosRequests).toBe(0);
       expect(popups).toBe(0);
     });
   }
@@ -746,7 +752,17 @@ test.describe("fluxo de pagamento", () => {
     await page.goto("/?prefill=PREFILL123");
     await expect(page.getByRole("heading", { name: "Termo de Inscrição" })).toBeVisible();
 
+    const cancellationLink = page.locator("#cancellationPolicyLink");
     const termsLink = page.getByRole("link", { name: /Leia os Termos de Uso|Baixar Termos de Uso/ });
+    await expect(cancellationLink).toBeVisible();
+    await expect(cancellationLink).toHaveAttribute("href", "/docs/politica-de-cancelamento.pdf");
+    const cancellationBox = await cancellationLink.boundingBox();
+    const termsBox = await termsLink.boundingBox();
+    expect(cancellationBox.y).toBeLessThan(termsBox.y);
+    const cancellationPdfRes = await page.request.get("/docs/politica-de-cancelamento.pdf");
+    expect(cancellationPdfRes.ok()).toBe(true);
+    expect(cancellationPdfRes.headers()["content-type"]).toContain("application/pdf");
+
     await termsLink.click({ noWaitAfter: true }).catch(() => {});
     for (const checkbox of await page.getByRole("checkbox").all()) {
       await checkbox.check();
@@ -755,6 +771,67 @@ test.describe("fluxo de pagamento", () => {
 
     await expect(page.getByRole("heading", { name: "Pagamento" })).toBeVisible();
     await expect(page.getByText("Turma Playwright")).toBeVisible();
+  });
+
+  test("link com ?prefill e step 5 abre diretamente na etapa de Pagamento e gera link iPag", async ({ page }) => {
+    let paymentLinkPayload;
+    await mockApis(page, { status: "pending" });
+    await page.route("**/api/prefill?code=WAITLIST5", (route) =>
+      route.fulfill({
+        json: {
+          success: true,
+          step: 5,
+          lang: "pt",
+          data: {
+            tipoPessoa: "PJ",
+            razaoSocial: "Empresa Lista Espera Ltda",
+            fullName: "Maria Lista Espera",
+            cpf: "04252011000110",
+            telefone: "5551988887777",
+            email: "maria.espera@prefill.example",
+            cepCobranca: "92010000",
+            enderecoCobranca: "Rua dos Testes",
+            numeroEnderecoCobranca: "100",
+            bairroCobranca: "Centro",
+            cidadeCobranca: "Canoas",
+            estadoCobranca: "Rio Grande do Sul",
+            paisCobranca: "Brasil",
+            turmas: "TURMA-001"
+          }
+        }
+      })
+    );
+    await page.route("**/api/payment-link", async (route) => {
+      paymentLinkPayload = route.request().postDataJSON();
+      await route.fulfill({
+        json: {
+          success: true,
+          link: "https://pay.test/waitlist-link",
+          paymentReference: "FG-WAITLIST-001",
+          amount: 1090.2
+        }
+      });
+    });
+
+    await page.goto("/?prefill=WAITLIST5");
+    await expect(page.getByRole("heading", { name: "Pagamento" })).toBeVisible();
+    await expect(page.getByText("Etapa 5 de 5")).toBeVisible();
+    await expect(page.getByText("Turma Playwright")).toBeVisible();
+    await expect(page.locator("#paymentTotalAmount")).toHaveText(/1\.090,20/);
+
+    await page.getByRole("radio", { name: "Pix" }).check();
+    await expect(page.getByRole("button", { name: "Avançar" })).toBeEnabled();
+    await page.getByRole("button", { name: "Avançar" }).click();
+
+    expect(paymentLinkPayload.tipoPessoa).toBe("PJ");
+    expect(paymentLinkPayload.vagasDesejadas).toBe("1");
+    expect(paymentLinkPayload.phone).toBe("(51) 98888-7777");
+    expect(paymentLinkPayload.estadoCobranca).toBe("RS");
+    expect(paymentLinkPayload.paisCobranca).toBe("BR");
+    expect(paymentLinkPayload.turmas).toBe("TURMA-001");
+    expect(paymentLinkPayload.paymentMethod).toBe("pix");
+    await expect(page.locator("#statusMessage")).toContainText("Aguardando pagamento");
+    await expect(page.getByRole("link", { name: "Pagar agora" })).toHaveAttribute("href", "https://pay.test/waitlist-link");
   });
 
   test("turma sem vagas permite solicitar lista de espera sem abrir pagamento", async ({ page }) => {
@@ -1122,6 +1199,7 @@ test("Pessoa Física preenche dados automaticamente quando CPF existe em FG_TRAI
 
   await page.goto("/");
   await selectRegistrationType(page, "Pessoa Física");
+  await expect(page.locator("#formFields input").first()).toHaveAttribute("id", "cpf");
   await page.locator("#cpf").fill("956.863.230-11");
 
   await expect(page.locator("#cpf-helper")).toHaveText("Cadastro encontrado e preenchido automaticamente.");
@@ -1129,20 +1207,32 @@ test("Pessoa Física preenche dados automaticamente quando CPF existe em FG_TRAI
   expect(requestedBody.cpf_cnpj).toBe("95686323011");
 
   await expect(page.locator("#fullName")).toHaveValue("João Cadastrado");
+  await expect(page.locator("#fullName")).toBeDisabled();
   await expect(page.locator("#email")).toHaveValue("joao.cadastrado@example.com");
+  await expect(page.locator("#email")).toBeDisabled();
   await expect(page.locator("#telefone")).toHaveValue("(51) 99999-8888");
+  await expect(page.locator("#telefone")).toBeDisabled();
   await expect(page.locator("#cepCobranca")).toHaveValue("92010-000");
+  await expect(page.locator("#cepCobranca")).toBeDisabled();
   await expect(page.locator("#enderecoCobranca")).toHaveValue("Av. Guilherme Schell");
+  await expect(page.locator("#enderecoCobranca")).toBeDisabled();
   await expect(page.locator("#numeroEnderecoCobranca")).toHaveValue("500");
+  await expect(page.locator("#numeroEnderecoCobranca")).toBeDisabled();
   await expect(page.locator("#complementoCobranca")).toHaveValue("Bloco B");
+  await expect(page.locator("#complementoCobranca")).toBeDisabled();
   await expect(page.locator("#bairroCobranca")).toHaveValue("Centro");
+  await expect(page.locator("#bairroCobranca")).toBeDisabled();
   await expect(page.locator("#cidadeCobranca")).toHaveValue("Canoas");
+  await expect(page.locator("#cidadeCobranca")).toBeDisabled();
   await expect(page.locator("#estadoCobranca")).toHaveValue("RS");
+  await expect(page.locator("#estadoCobranca")).toBeDisabled();
   await expect(page.locator("#paisCobranca")).toHaveValue("BR");
+  await expect(page.locator("#paisCobranca")).toBeDisabled();
+  await expect(page.locator("#cpf")).toBeEnabled();
   expect(viacepCalls).toBe(0);
 });
 
-test("Pessoa Jurídica preenche razão social, responsável e endereço quando CNPJ existe", async ({ page }) => {
+test("Pessoa Jurídica preenche razão social, responsável e endereço quando CNPJ existe e mantém campo vazio editável", async ({ page }) => {
   await mockApis(page);
   await page.unroute("**/api/validate-cpf-cnpj");
   let requestedBody;
@@ -1159,7 +1249,7 @@ test("Pessoa Jurídica preenche razão social, responsável e endereço quando C
         cep: "92010-000",
         endereco: "Rua Industrial",
         numero: "1000",
-        complemento: "Galpão 2",
+        complemento: "",
         bairro: "Fátima",
         cidade: "Canoas",
         estado: "Rio Grande do Sul",
@@ -1170,6 +1260,7 @@ test("Pessoa Jurídica preenche razão social, responsável e endereço quando C
 
   await page.goto("/");
   await selectRegistrationType(page, "Pessoa Jurídica");
+  await expect(page.locator("#formFields input").first()).toHaveAttribute("id", "cpf");
   await page.locator("#cpf").fill("04.252.011/0001-10");
 
   await expect(page.locator("#cpf-helper")).toHaveText("Cadastro encontrado e preenchido automaticamente.");
@@ -1177,17 +1268,30 @@ test("Pessoa Jurídica preenche razão social, responsável e endereço quando C
   expect(requestedBody.cpf_cnpj).toBe("04252011000110");
 
   await expect(page.locator("#fullName")).toHaveValue("Responsável Base");
+  await expect(page.locator("#fullName")).toBeDisabled();
   await expect(page.locator("#razaoSocial")).toHaveValue("Empresa Base Ltda");
+  await expect(page.locator("#razaoSocial")).toBeDisabled();
   await expect(page.locator("#email")).toHaveValue("contato@empresabase.com.br");
+  await expect(page.locator("#email")).toBeDisabled();
   await expect(page.locator("#telefone")).toHaveValue("(51) 98765-4321");
+  await expect(page.locator("#telefone")).toBeDisabled();
   await expect(page.locator("#cepCobranca")).toHaveValue("92010-000");
+  await expect(page.locator("#cepCobranca")).toBeDisabled();
   await expect(page.locator("#enderecoCobranca")).toHaveValue("Rua Industrial");
+  await expect(page.locator("#enderecoCobranca")).toBeDisabled();
   await expect(page.locator("#numeroEnderecoCobranca")).toHaveValue("1000");
-  await expect(page.locator("#complementoCobranca")).toHaveValue("Galpão 2");
+  await expect(page.locator("#numeroEnderecoCobranca")).toBeDisabled();
+  await expect(page.locator("#complementoCobranca")).toHaveValue("");
+  await expect(page.locator("#complementoCobranca")).toBeEnabled();
   await expect(page.locator("#bairroCobranca")).toHaveValue("Fátima");
+  await expect(page.locator("#bairroCobranca")).toBeDisabled();
   await expect(page.locator("#cidadeCobranca")).toHaveValue("Canoas");
+  await expect(page.locator("#cidadeCobranca")).toBeDisabled();
   await expect(page.locator("#estadoCobranca")).toHaveValue("RS");
+  await expect(page.locator("#estadoCobranca")).toBeDisabled();
   await expect(page.locator("#paisCobranca")).toHaveValue("BR");
+  await expect(page.locator("#paisCobranca")).toBeDisabled();
+  await expect(page.locator("#estrangeiro")).toBeDisabled();
 });
 
 test("CPF inexistente mantém campos digitados e cadastro estrangeiro com NIF não consulta CPF/CNPJ", async ({ page }) => {
@@ -1228,4 +1332,241 @@ test("CPF inexistente mantém campos digitados e cadastro estrangeiro com NIF n�
   await page.locator("#cpf").fill("US123456789");
   await page.waitForTimeout(350);
   expect(lookupCalls).toBe(1);
+});
+
+test("diversos CPFs e CNPJs fakes (numéricos e alfanuméricos) avançam até Etapa 3, recarregam a página e continuam", async ({ page }) => {
+  const existingDocs = new Map([
+    ["95686323011", {
+      sucess: true, exists: true, nome: "Ana Fake", razaoSocial: "",
+      email: "ana@example.com", telefone: "51999991111", cep: "92010000",
+      endereco: "Rua Um", numero: "10", complemento: "Apto 1",
+      bairro: "Centro", cidade: "Canoas", estado: "RS", pais: "BR"
+    }],
+    ["04252011000110", {
+      sucess: true, exists: true, nome: "Carlos PJ", razaoSocial: "Empresa Fake Um Ltda",
+      email: "carlos@empresa1.com", telefone: "51999992222", cep: "92010000",
+      endereco: "Av. Dois", numero: "200", complemento: "",
+      bairro: "Industrial", cidade: "Canoas", estado: "RS", pais: "BR"
+    }],
+    ["12ABC34501DE35", {
+      sucess: true, exists: true, nome: "Marina Alfanum", razaoSocial: "Alfa Tech S.A.",
+      email: "marina@alfatech.com", telefone: "+55 51 98888-3333", cep: "92010000",
+      endereco: "Rua Alfanumérica", numero: "300", complemento: "Conj 5",
+      bairro: "Centro", cidade: "Canoas", estado: "Rio Grande do Sul", pais: "Brasil"
+    }]
+  ]);
+
+  await mockApis(page);
+  await page.unroute("**/api/validate-cpf-cnpj");
+  await page.route("**/api/validate-cpf-cnpj", async (route) => {
+    const { cpf_cnpj } = route.request().postDataJSON();
+    const hit = existingDocs.get(cpf_cnpj);
+    await route.fulfill({
+      json: hit || {
+        sucess: true, exists: false, nome: "", razaoSocial: "", email: "", telefone: "",
+        cep: "", endereco: "", numero: "", complemento: "", bairro: "", cidade: "", estado: "", pais: ""
+      }
+    });
+  });
+
+  const scenarios = [
+    { tipo: "Pessoa Física", doc: "956.863.230-11", exists: true, isPj: false },
+    { tipo: "Pessoa Física", doc: "529.982.247-25", exists: false, isPj: false },
+    { tipo: "Pessoa Física", doc: "111.444.777-35", exists: false, isPj: false },
+    { tipo: "Pessoa Jurídica", doc: "04.252.011/0001-10", exists: true, isPj: true },
+    { tipo: "Pessoa Jurídica", doc: "11.222.333/0001-81", exists: false, isPj: true },
+    { tipo: "Pessoa Jurídica", doc: "12.ABC.345/01DE-35", exists: true, isPj: true }
+  ];
+
+  await page.goto("/");
+
+  for (let i = 0; i < scenarios.length; i++) {
+    const scenario = scenarios[i];
+    if (i > 0) {
+      await page.reload();
+    }
+
+    await expect(page.getByText("Etapa 1 de 5")).toBeVisible();
+    await selectRegistrationType(page, scenario.tipo);
+    await expect(page.locator("#formFields input").first()).toHaveAttribute("id", "cpf");
+
+    await page.locator("#cpf").fill(scenario.doc);
+
+    if (scenario.exists) {
+      await expect(page.locator("#cpf-helper")).toHaveText("Cadastro encontrado e preenchido automaticamente.");
+      await expect(page.locator("#fullName")).toBeDisabled();
+      if (!scenario.isPj) {
+        await page.getByLabel("Segmento *").selectOption("Refrigeração");
+        await page.getByLabel("Atuação *").selectOption("Industrial");
+      }
+    } else {
+      await expect(page.locator("#fullName")).toBeEnabled();
+      if (scenario.isPj) {
+        await page.getByLabel("Nome do responsável *").fill("Responsável Manual");
+        await page.getByLabel("Razão Social *").fill("Empresa Manual Ltda");
+      } else {
+        await page.getByLabel("Nome Completo *").fill("Pessoa Manual");
+        await page.getByLabel("Segmento *").selectOption("Refrigeração");
+        await page.getByLabel("Atuação *").selectOption("Industrial");
+      }
+      await page.getByLabel("Telefone / WhatsApp *").fill("(51) 98888-7777");
+      await page.getByLabel("E-mail *").fill("manual@example.com");
+      await page.getByLabel("CEP *").fill("92010-000");
+      await expect(page.getByLabel("Rua / Logradouro *")).toHaveValue("Rua ViaCEP");
+      await page.getByLabel("Número *").fill("50");
+      await page.getByLabel("País *").selectOption("BR");
+    }
+
+    await page.getByRole("button", { name: "Avançar" }).click();
+    await expect(page.getByRole("heading", { name: "Turmas" })).toBeVisible();
+    await expect(page.getByText("Etapa 3 de 5")).toBeVisible();
+    await expect(page.locator("#turmas")).toBeVisible();
+  }
+});
+
+test("Indicação parceiro não exibe Disponibilidade sob consulta quando turma não informa vagas", async ({ page }) => {
+  await mockApis(page);
+  await page.unroute("**/api/turmas**");
+  await page.route("**/api/turmas**", (route) =>
+    route.fulfill({ json: { data: [{ id: "TURMA-SEM-INFO", name: "Turma Parceiro" }] } })
+  );
+  await page.route("**/api/parceiros**", (route) =>
+    route.fulfill({ json: [{ id: "PAR-TEST", name: "Parceiro Teste" }] })
+  );
+  await page.route("**/api/validate-token*", (route) =>
+    route.fulfill({ json: { data: true } })
+  );
+
+  await page.goto("/");
+  await page.getByRole("radio", { name: "Via Token", exact: true }).check();
+  await page.getByRole("radio", { name: "Indicação parceiro", exact: true }).check();
+  await page.locator("#token").fill("FULLGAUGE-6EY380IL10CCP3ZANSZZ");
+  await page.getByRole("button", { name: "Avançar" }).click();
+
+  await page.locator("#cpf").fill("956.863.230-11");
+  await page.locator("#fullName").fill("Parceiro Teste");
+  await expect(page.locator("#empresa")).toHaveCount(0);
+  await page.locator("#segmento").selectOption("Refrigeração");
+  await page.locator("#atuacao").selectOption("Industrial");
+  await page.locator("#telefone").fill("(51) 98888-7777");
+  await page.locator("#email").fill("parceiro@example.com");
+  await page.locator("#cepCobranca").fill("92010-000");
+  await expect(page.locator("#enderecoCobranca")).toHaveValue("Rua ViaCEP");
+  await page.locator("#numeroEnderecoCobranca").fill("100");
+  await page.locator("#paisCobranca").selectOption("BR");
+  await page.getByRole("button", { name: "Avançar" }).click();
+
+  await page.locator("#turmas").selectOption("TURMA-SEM-INFO");
+  await expect(page.getByText("Disponibilidade sob consulta")).toHaveCount(0);
+  await expect(page.locator("#turma-availability-helper")).toHaveCount(0);
+});
+
+test("Enviado corporativo não exibe Disponibilidade sob consulta quando turma não informa vagas", async ({ page }) => {
+  await mockApis(page);
+  await page.unroute("**/api/turmas**");
+  await page.route("**/api/turmas**", (route) =>
+    route.fulfill({ json: { data: [{ id: "TURMA-SEM-INFO", name: "Turma Corporativo" }] } })
+  );
+  await page.route("**/api/validate-token*", (route) =>
+    route.fulfill({ json: { data: true } })
+  );
+
+  await page.goto("/");
+  await page.getByRole("radio", { name: "Via Token", exact: true }).check();
+  await page.getByRole("radio", { name: "Enviado corporativo", exact: true }).check();
+  await page.locator("#token").fill("FULLGAUGE-6EY380IL10CCP3ZANSZZ");
+  await page.getByRole("button", { name: "Avançar" }).click();
+
+  await page.locator("#cpf").fill("956.863.230-11");
+  await page.locator("#fullName").fill("Corporativo Teste");
+  await page.locator("#segmento").selectOption("Refrigeração");
+  await page.locator("#atuacao").selectOption("Industrial");
+  await page.locator("#telefone").fill("(51) 98888-7777");
+  await page.locator("#email").fill("corp@example.com");
+  await page.locator("#cepCobranca").fill("92010-000");
+  await expect(page.locator("#enderecoCobranca")).toHaveValue("Rua ViaCEP");
+  await page.locator("#numeroEnderecoCobranca").fill("100");
+  await page.locator("#paisCobranca").selectOption("BR");
+  await page.getByRole("button", { name: "Avançar" }).click();
+
+  await page.locator("#turmas").selectOption("TURMA-SEM-INFO");
+  await expect(page.getByText("Disponibilidade sob consulta")).toHaveCount(0);
+  await expect(page.locator("#turma-availability-helper")).toHaveCount(0);
+});
+
+test("Indicação parceiro com token em turma lotada exibe lista de espera como PF e envia listaEspera", async ({ page }) => {
+  let registerPayload;
+  await mockApis(page);
+  await page.route("**/api/validate-token*", (route) =>
+    route.fulfill({
+      json: {
+        data: true,
+        turma: { id: "TURMA-0002", name: "Turma sem vagas" }
+      }
+    })
+  );
+  await page.route("**/api/register", async (route) => {
+    registerPayload = route.request().postDataJSON();
+    await route.fulfill({ json: { success: true } });
+  });
+
+  await page.goto("/");
+  await page.getByRole("radio", { name: "Via Token", exact: true }).check();
+  await page.getByRole("radio", { name: "Indicação parceiro", exact: true }).check();
+  await page.locator("#token").fill("FULLGAUGE-6EY380IL10CCP3ZANSZZ");
+  await page.getByRole("button", { name: "Avançar" }).click();
+
+  await page.locator("#cpf").fill("956.863.230-11");
+  await page.locator("#fullName").fill("Parceiro Lista Espera");
+  await page.locator("#segmento").selectOption("Refrigeração");
+  await page.locator("#atuacao").selectOption("Industrial");
+  await page.locator("#telefone").fill("(51) 98888-7777");
+  await page.locator("#email").fill("parceiro.espera@example.com");
+  await page.locator("#cepCobranca").fill("92010-000");
+  await expect(page.locator("#enderecoCobranca")).toHaveValue("Rua ViaCEP");
+  await page.locator("#numeroEnderecoCobranca").fill("100");
+  await page.locator("#paisCobranca").selectOption("BR");
+  await page.getByRole("button", { name: "Avançar" }).click();
+
+  await expect(page.locator("#turmas")).toBeDisabled();
+  await expect(page.locator("#turma-availability-helper")).toHaveText("0 vagas disponíveis");
+  await expect(page.locator("#waiting-list-card")).toBeVisible();
+  await expect(page.getByText("Você será incluído na lista de espera e não precisará realizar pagamento.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Avançar" }).click();
+  await expect(page.locator("#statusMessage")).toContainText("Escolha a lista de espera para continuar com uma turma sem vagas.");
+
+  await page.getByLabel(/Esta turma está sem vagas/).check();
+  await page.getByRole("button", { name: "Avançar" }).click();
+
+  const termsLink = page.getByRole("link", { name: /Leia os Termos de Uso|Baixar Termos de Uso/ });
+  await termsLink.click({ noWaitAfter: true }).catch(() => {});
+  for (const checkbox of await page.getByRole("checkbox").all()) {
+    await checkbox.check();
+  }
+  await page.getByRole("button", { name: "Enviar cadastro" }).click();
+
+  await expect(page.getByRole("heading", { name: "Solicitação enviada com sucesso!" })).toBeVisible();
+  expect(registerPayload.relacao).toBe("PARCEIRO");
+  expect(registerPayload.listaEspera).toBe(true);
+  expect(registerPayload.turmas).toBe("TURMA-0002");
+});
+
+test("combo de países inclui todos os países e possui campo autocomplete sincronizado", async ({ page }) => {
+  await mockApis(page);
+  await page.goto("/");
+  await selectRegistrationType(page, "Pessoa Jurídica");
+  await page.getByLabel("Estrangeiro").check();
+
+  const optionCount = await page.locator("#paisCobranca option").count();
+  expect(optionCount).toBeGreaterThan(240);
+
+  const searchInput = page.locator("#paisCobrancaSearch");
+  await searchInput.fill("suica");
+  await expect(page.locator("#paisCobrancaDropdown")).toBeVisible();
+  await page.locator("#paisCobrancaDropdown .country-autocomplete-option", { hasText: "Suíça" }).dispatchEvent("mousedown");
+
+  await expect(page.locator("#paisCobranca")).toHaveValue("CH");
+  await expect(searchInput).toHaveValue("Suíça");
+  await expect(page.locator("#telefoneDdi")).toHaveValue("+41");
 });

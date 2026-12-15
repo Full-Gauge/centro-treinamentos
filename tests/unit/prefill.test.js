@@ -80,3 +80,57 @@ test("prefill-link exige autenticacao e gera link curto no KV recuperavel por /a
   );
   assert.equal(missing.status, 404);
 });
+
+test("prefill-link suporta step 5 / pagamento para lista de espera com termos e 1 vaga PJ", async () => {
+  const env = {
+    API_KEY: "pa-secret-key",
+    URL_SHORTENER_KV: createKvMock()
+  };
+
+  const created = await handlePrefillLinkCreateRequest(
+    new Request("https://app.test/api/prefill-link", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-api-key": "pa-secret-key" },
+      body: JSON.stringify({
+        step: "pagamento",
+        relacao: "PJ",
+        estrangeiro: "false",
+        razaoSocial: "Empresa Lista Espera Ltda",
+        nome: "Carlos Espera",
+        cnpj: "04252011000110",
+        telefone: "5551988887777",
+        email: "carlos@exemplo.com",
+        cepCobranca: "92010000",
+        enderecoCobranca: "Rua dos Testes",
+        numeroEnderecoCobranca: "200",
+        bairroCobranca: "Centro",
+        cidadeCobranca: "Canoas",
+        estadoCobranca: "RS",
+        paisCobranca: "BR",
+        turma: "TURMA-001"
+      })
+    }),
+    env
+  );
+
+  assert.equal(created.status, 200);
+  const createdBody = await created.json();
+  assert.equal(createdBody.step, 5);
+
+  const read = await handlePrefillReadRequest(
+    new Request(`https://app.test/api/prefill?code=${createdBody.code}`),
+    env
+  );
+  assert.equal(read.status, 200);
+  const readBody = await read.json();
+  assert.equal(readBody.step, 5);
+  assert.equal(readBody.data.tipoPessoa, "PJ");
+  assert.equal(readBody.data.relacao, "GERAL");
+  assert.equal(readBody.data.estrangeiro, false);
+  assert.equal(readBody.data.fullName, "Carlos Espera");
+  assert.equal(readBody.data.turmas, "TURMA-001");
+  assert.equal(readBody.data.vagasDesejadas, "1");
+  assert.equal(readBody.data.termImage, true);
+  assert.equal(readBody.data.termCosts, true);
+  assert.equal(readBody.data.termsLinkVisited, true);
+});
