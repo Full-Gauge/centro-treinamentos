@@ -8,7 +8,11 @@ const i18n = {
     brandCopy:
       "Desenvolvida para técnicos, instaladores e profissionais com experiência na área de HVACR, nossa Qualificação Técnica Presencial oferece uma semana de imersão em aplicações práticas, produtos Full Gauge Controls e no software Sitrad.",
     brandCopy2:
-      "O treinamento acontece de segunda a sexta-feira, das 8h30 às 17h30, em nosso Centro de Treinamentos, em Canoas/RS, e é dividido em três módulos independentes. Você pode participar da semana completa ou escolher apenas os módulos de seu interesse.Descrição completa do curso no PDF da etapa 04.",
+      "O treinamento acontece de segunda a sexta-feira, das 8h30 às 17h30, em nosso Centro de Treinamentos, em Canoas/RS, e é dividido em três módulos independentes. Você pode participar da semana completa ou escolher apenas os módulos de seu interesse. Descrição completa do curso no PDF da etapa 04.",
+    brandDetailsShow: "Ver detalhes do treinamento",
+    brandDetailsHide: "Ocultar detalhes",
+    stepLabel: "Etapa",
+    stepCounter: "Etapa {current} de {total}",
     brandTitleCopy: 
       "Durante o treinamento você aprenderá sobre:",
     featureOne: "Software Sitrad (básico ao avançado)",
@@ -30,7 +34,7 @@ const i18n = {
     confirmConfirm: "Confirmar",
     submitSuccess: {
       title: "Cadastro enviado com sucesso!",
-      message: "Agradecemos o seu interesse! Em breve entraremos em contato com mais informações sobre a sua inscrição.<br><br>Atenção: A sua inscrição só será registrada mediante a confirmação. Um link foi enviado para o seu e-mail. Caso não tenha recebido, contate o suporte",
+      message: "Agradecemos o seu interesse! Em breve entraremos em contato com mais informações sobre a sua inscrição.\n\nAtenção: A sua inscrição só será registrada mediante a confirmação. Um link foi enviado para o seu e-mail. Caso não tenha recebido, contate o suporte.",
       icon: '<svg viewBox="0 0 24 24"><path d="M5 12.5 9.2 16.7 19 7"></path></svg>' // Ícone de checkmark
     },
     companyPaymentSuccess: {
@@ -127,6 +131,10 @@ const i18n = {
       "Designed for technicians, installers, and professionals with experience in the HVACR field, our On-Site Technical Qualification offers a week of immersion in practical applications, Full Gauge Controls products, and Sitrad software.",
     brandCopy2:
       "The training takes place Monday through Friday, from 8:30 AM to 5:30 PM, at our Training Center in Canoas/RS, and is divided into three independent modules. You can participate in the entire week or choose only the modules that interest you. Full course description in the Stage 04 PDF.",
+    brandDetailsShow: "View training details",
+    brandDetailsHide: "Hide details",
+    stepLabel: "Step",
+    stepCounter: "Step {current} of {total}",
     brandTitleCopy:
       "During the training you will learn about:",
     featureOne: "Sitrad software (basic to advanced)",
@@ -148,7 +156,7 @@ const i18n = {
     confirmConfirm: "Confirm",
     submitSuccess: {
       title: "Registration submitted successfully!",
-      message: "Thank you for your interest! We will contact you shortly with more information about your enrollment.<br><br>Attention: Your enrollment will only be registered after confirmation. A link has been sent to your email. If you did not receive it, please contact support.",
+      message: "Thank you for your interest! We will contact you shortly with more information about your enrollment.\n\nAttention: Your enrollment will only be registered after confirmation. A link has been sent to your email. If you did not receive it, please contact support.",
       icon: '<svg viewBox="0 0 24 24"><path d="M5 12.5 9.2 16.7 19 7"></path></svg>'
     },
     companyPaymentSuccess: {
@@ -245,6 +253,10 @@ const i18n = {
       "Desarrollada para técnicos, instaladores y profesionales con experiencia en el área de HVACR, nuestra Calificación Técnica Presencial ofrece una semana de inmersión en aplicaciones prácticas, productos Full Gauge Controls y el software Sitrad.",
     brandCopy2:
       "La capacitación se realiza de lunes a viernes, de 8:30 a 17:30, en nuestro Centro de Capacitación en Canoas/RS, y está dividida en tres módulos independientes. Puede participar de la semana completa o elegir únicamente los módulos de su interés. Descripción completa del curso en el PDF de la Etapa 04.",
+    brandDetailsShow: "Ver detalles de la capacitación",
+    brandDetailsHide: "Ocultar detalles",
+    stepLabel: "Etapa",
+    stepCounter: "Etapa {current} de {total}",
     brandTitleCopy:
       "Durante la capacitación aprenderás sobre:",
     featureOne: "Software Sitrad (de básico a avanzado)",
@@ -266,7 +278,7 @@ const i18n = {
     confirmConfirm: "Confirmar",
     submitSuccess: {
       title: "¡Registro enviado con éxito!",
-      message: "¡Gracias por tu interés! Nos pondremos en contacto contigo en breve con más información sobre tu inscripción.<br><br>Atención: Tu inscripción solo se registrará tras la confirmación. Se ha enviado un enlace a tu correo electrónico. Si no lo has recibido, contacta con soporte.",
+      message: "¡Gracias por tu interés! Nos pondremos en contacto contigo en breve con más información sobre tu inscripción.\n\nAtención: Tu inscripción solo se registrará tras la confirmación. Se ha enviado un enlace a tu correo electrónico. Si no lo has recibido, contacta con soporte.",
       icon: '<svg viewBox="0 0 24 24"><path d="M5 12.5 9.2 16.7 19 7"></path></svg>'
     },
     companyPaymentSuccess: {
@@ -316,7 +328,7 @@ const i18n = {
     availabilityUnknown: "Disponibilidad bajo consulta",
     waitingListPrompt: "Esta clase no tiene cupos disponibles. ¿Desea entrar en la lista de espera?",
     waitingListSelected: "Será incluido en la lista de espera y no necesitará realizar el pago.",
-    waitingListPjNotice: "Para Persona Jurídica, se abrirá solo 1 cupo en la lista de espera.",
+    waitingListPjNotice: "Para Empresa, se abrirá solo 1 cupo en la lista de espera.",
     waitingListRequired: "Seleccione la lista de espera para continuar con una clase sin cupos.",
     noAvailableClasses: "No hay clases con cupos disponibles.",
     turmasLoadError: "No fue posible cargar las clases.",
@@ -501,9 +513,9 @@ const STEPS = [
         required: true,
         full: true,
         options: [
-          { value: "PF", label: { pt: "Pessoa Física", en: "Individual", es: "Persona Física" } },
-          { value: "PJ", label: { pt: "Pessoa Jurídica", en: "Legal entity", es: "Persona Jurídica" } },
-          { value: "VIA_TOKEN", label: { pt: "Via Token", en: "Via Token", es: "Vía Token" } },
+          { value: "PF", label: { pt: "Pessoa Física", en: "Individual", es: "Particular" } },
+          { value: "PJ", label: { pt: "Pessoa Jurídica", en: "Legal entity", es: "Empresa" } },
+          { value: "VIA_TOKEN", label: { pt: "Via Token", en: "By Token", es: "Mediante Token" } },
         ],
       },
       {
@@ -602,7 +614,7 @@ const STEPS = [
       },
       {
         id: "cepCobranca",
-        label: { pt: "CEP *", en: "ZIP code *", es: "Código postal *" },
+        label: { pt: "CEP *", en: "ZIP code *", es: "Código Postal *" },
         type: "text",
         required: true,
         mask: "cep",
@@ -748,17 +760,37 @@ const STEPS = [
   }
 ];
 
+const DIRECT_COMPLETION_STEP = {
+  id: "conclusion",
+  title: { pt: "Conclusão", en: "Completion", es: "Conclusión" },
+  description: { pt: "", en: "", es: "" },
+  fields: [],
+};
+
 // ─── Estado ───────────────────────────────────────────────────────────────────
 let currentStep = 0;
 let currentLang = "pt";
 let formData = {};
+let directCompletionStatus = null;
 
 function isDirectRegistration() {
   return ["PARCEIRO", "TOKEN"].includes(formData.relacao);
 }
 
+function usesCompletionStep() {
+  return isDirectRegistration() || isWaitlistRegistration() || Boolean(directCompletionStatus);
+}
+
 function getRegistrationSteps() {
-  return isDirectRegistration() ? STEPS.slice(0, -1) : STEPS;
+  return usesCompletionStep() ? [...STEPS.slice(0, -1), DIRECT_COMPLETION_STEP] : STEPS;
+}
+
+function isCurrentStepSubmitStep() {
+  const steps = getRegistrationSteps();
+  if (isDirectRegistration()) {
+    return currentStep === STEPS.findIndex((s) => !!s.termsLink);
+  }
+  return currentStep === steps.length - 1;
 }
 let pendingAction = null;
 let isFetchingTurmas = false;
@@ -771,7 +803,7 @@ let allTurmasOptions = [];
 let allEmpresaOptions = DEFAULT_EMPRESA_OPTIONS.slice();
 let paymentQuote = null;
 function supportsForeignerOption(tipoPessoa = formData.tipoPessoa) {
-  return ["PJ", "Enviado corporativo"].includes(tipoPessoa);
+  return ["PF", "PJ", "Enviado corporativo"].includes(tipoPessoa);
 }
 
 function isForeigner() {
@@ -1487,6 +1519,26 @@ function updateTurmasFieldOptions() {
 }
 
 // ─── Render ───────────────────────────────────────────────────────────────────
+function scrollToWizardTop() {
+  if (window.innerWidth <= 1080) {
+    document.querySelector(".wizard-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    return;
+  }
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function updateBrandDetailsToggleLabel() {
+  const toggleBtn = document.getElementById("brandDetailsToggle");
+  const card = document.querySelector(".brand-card");
+  if (!toggleBtn || !card) return;
+  const expanded = card.classList.contains("is-expanded");
+  toggleBtn.setAttribute("aria-expanded", String(expanded));
+  const labelSpan = toggleBtn.querySelector("span");
+  if (labelSpan) {
+    labelSpan.textContent = t(expanded ? "brandDetailsHide" : "brandDetailsShow");
+  }
+}
+
 function renderStepper() {
   const stepper = document.getElementById("stepper");
   if (!stepper) return;
@@ -1494,7 +1546,7 @@ function renderStepper() {
     const cls = i < currentStep ? "done" : i === currentStep ? "active" : "";
     const label = s.title[currentLang] || s.title.pt;
     return `<div class="step-item ${cls}">
-      <span>Etapa ${i + 1}</span>
+      <span class="step-label"><span class="step-prefix">${t("stepLabel")} </span>${i + 1}</span>
       <strong>${label}</strong>
     </div>`;
   }).join("");
@@ -1508,7 +1560,11 @@ function renderProgress() {
   const counter = document.getElementById("stepCounter");
   if (fill) { fill.style.width = pct + "%"; fill.setAttribute("aria-valuenow", pct); }
   if (val) val.textContent = pct + "%";
-  if (counter) counter.textContent = `Etapa ${currentStep + 1} de ${steps.length}`;
+  if (counter) {
+    counter.textContent = t("stepCounter")
+      .replace("{current}", String(currentStep + 1))
+      .replace("{total}", String(steps.length));
+  }
   const summary = document.getElementById("registrationTypeSummary");
   if (summary) {
     const value = ["VIA_TOKEN", "PARCEIRO", "TOKEN"].includes(formData.relacao) ? formData.relacao : formData.tipoPessoa;
@@ -1628,17 +1684,38 @@ function attachCountryAutocomplete() {
 }
 
 function renderFields() {
-  const step = STEPS[currentStep];
+  const step = getRegistrationSteps()[currentStep];
   const container = document.getElementById("formFields");
   const title = document.getElementById("stepTitle");
   const desc = document.getElementById("stepDescription");
+  const requiredLegend = document.querySelector(".required-legend");
 
   if (title) title.textContent = step.title[currentLang] || step.title.pt;
   if (desc) {
     const baseDesc = step.description[currentLang] || step.description.pt || "";
     desc.textContent = baseDesc;
   }
+  if (requiredLegend) {
+    requiredLegend.hidden = step.id === "conclusion";
+  }
   if (!container) return;
+
+  if (step.id === "conclusion") {
+    const statusKey = directCompletionStatus || "submitSuccess";
+    const messageData = i18n[currentLang]?.[statusKey] || i18n.pt[statusKey];
+    container.innerHTML = `<div class="field-wrap full">
+      <div id="directCompletionCard" class="status-message show success" role="status" aria-live="polite">
+        <div class="status-message-content">
+          <div class="status-icon-wrapper">${messageData.icon}</div>
+          <div class="status-text-wrapper">
+            <h3 class="status-title">${messageData.title}</h3>
+            <p class="status-description">${lineBreaksToHtml(messageData.message)}</p>
+          </div>
+        </div>
+      </div>
+    </div>`;
+    return;
+  }
 
   // Verifica se é a etapa de termos e se há um link para exibir
   const termsStepIndex = STEPS.findIndex((s) => !!s.termsLink);
@@ -1668,7 +1745,8 @@ function renderFields() {
       const attrs = mobile
         ? `download="${escapeHtml(linkConfig.downloadName || "documento.pdf")}"`
         : `target="_blank" rel="noopener noreferrer"`;
-      return `<a href="${escapeHtml(linkConfig.url)}" ${attrs} id="${id}" class="terms-link-btn" style="display: inline-flex; align-items: center; gap: 0.55rem;" aria-label="${escapeHtml(linkText)}">
+      const visitedClass = id === "termsLink" && formData.termsLinkVisited ? " terms-link-btn--visited" : "";
+      return `<a href="${escapeHtml(linkConfig.url)}" ${attrs} id="${id}" class="terms-link-btn${visitedClass}" style="display: inline-flex; align-items: center; gap: 0.55rem;" aria-label="${escapeHtml(linkText)}">
         ${docIcon}
         <span>${escapeHtml(linkText)}</span>
       </a>`;
@@ -1686,7 +1764,7 @@ function renderFields() {
     ? `<div class="payment-step-summary full"><p class="payment-legal-entity-notice">${t("legalEntityTokenNotice")}</p></div>`
     : "";
 
-  const paymentStepHtml = currentStep === STEPS.length - 1
+  const paymentStepHtml = !usesCompletionStep() && currentStep === STEPS.length - 1
     ? `<div class="payment-step-summary payment-step-summary--detailed full">
         <div class="payment-step-summary-heading">${t("paymentSummary")}</div>
         <div class="payment-step-summary-grid">
@@ -1728,7 +1806,7 @@ function renderFields() {
           : f.id === "fullName" && formData.tipoPessoa === "PJ"
             ? { pt: "Nome do responsável *", en: "Responsible person *", es: "Nombre del responsable *" }[currentLang]
             : f.id === "cepCobranca" && foreigner
-              ? "Zip Code"
+              ? { pt: "Zip Code", en: "Zip Code", es: "Código Postal" }[currentLang]
               : (f.label[currentLang] || f.label.pt);
       const fieldLabel = isRequiredField(f) ? label : label.replace(/\s*\*$/, "");
       let val = f.id === "relacao"
@@ -1930,6 +2008,24 @@ function renderFields() {
         ? `<p id="cpf-helper" class="helper cep-helper" aria-live="polite"></p>`
         : "";
       const isInputLocked = cpfCnpjLockedFields.has(f.id);
+      const inputModeAttr = f.id === "telefone"
+        ? 'inputmode="tel"'
+        : f.id === "email"
+          ? 'inputmode="email"'
+          : (!foreigner && ((f.id === "cpf" && !isCnpjField) || f.id === "cepCobranca" || f.id === "numeroEnderecoCobranca"))
+            ? 'inputmode="numeric"'
+            : "";
+      const autocompleteAttr = f.id === "fullName"
+        ? 'autocomplete="name"'
+        : f.id === "email"
+          ? 'autocomplete="email"'
+          : f.id === "telefone"
+            ? 'autocomplete="tel"'
+            : f.id === "cepCobranca"
+              ? 'autocomplete="postal-code"'
+              : f.id === "enderecoCobranca"
+                ? 'autocomplete="street-address"'
+                : 'autocomplete="off"';
       const phoneInputHtml = `<input
           type="${fieldType}"
           id="${f.id}"
@@ -1938,7 +2034,8 @@ function renderFields() {
           ${isRequiredField(f) ? "required" : ""}
           ${isInputLocked ? "disabled" : ""}
           ${(f.validateEmail || f.validateToken || (!foreigner && (f.validateCpf || isCnpjField || f.validateCep)) || f.validatePhone) ? `aria-describedby="${errorId}"` : ""}
-          autocomplete="off"
+          ${inputModeAttr}
+          ${autocompleteAttr}
           ${f.uppercase ? 'style="text-transform: uppercase;"' : ''}>`;
       const fieldControlHtml = f.id === "telefone" && foreigner
         ? `<div class="phone-ddi-row">
@@ -2071,9 +2168,8 @@ function renderFields() {
           return;
         }
         
-        // Se estivermos na última etapa, atualizamos o estado do botão de submit em tempo real
-        const isLast = currentStep === getRegistrationSteps().length - 1;
-        if (isLast) renderButtons();
+        // Se estivermos na etapa de submit, atualizamos o estado do botão de submit em tempo real
+        if (isCurrentStepSubmitStep()) renderButtons();
       } else if (f.id === "turmas") {
         // Atualiza a disponibilidade sem ocupar a tela com módulos.
         formData[f.id] = v;
@@ -2160,6 +2256,7 @@ function renderFields() {
       formData.vagasDesejadas = "";
     }
     document.getElementById("waiting-list-card")?.classList.toggle("waiting-list-card--selected", event.target.checked);
+    renderStepper();
   });
 
   if (isTermsStep && checkboxesInitiallyDisabled) {
@@ -2225,10 +2322,12 @@ function renderButtons() {
   const prevBtn = document.getElementById("prevBtn");
   const nextBtn = document.getElementById("nextBtn");
   const submitBtn = document.getElementById("submitBtn");
-  const isLast = currentStep === getRegistrationSteps().length - 1;
-  const step = STEPS[currentStep];
+  const steps = getRegistrationSteps();
+  const step = steps[currentStep];
+  const isConclusionStep = step?.id === "conclusion";
+  const isSubmitStep = isCurrentStepSubmitStep();
 
-  if (waitlistSubmitted) {
+  if (waitlistSubmitted || isConclusionStep) {
     if (prevBtn) prevBtn.style.visibility = "hidden";
     if (nextBtn) nextBtn.style.display = "none";
     if (submitBtn) submitBtn.style.display = "none";
@@ -2237,9 +2336,11 @@ function renderButtons() {
     return;
   }
 
+  const formActions = document.querySelector(".form-actions");
+  if (formActions) formActions.classList.toggle("is-first-step", currentStep === 0);
   if (prevBtn) prevBtn.style.visibility = currentStep === 0 ? "hidden" : "visible";
   if (nextBtn) {
-    nextBtn.style.display = isLast ? "none" : "inline-flex";
+    nextBtn.style.display = isSubmitStep ? "none" : "inline-flex";
     if (isValidatingToken) {
       nextBtn.disabled = true;
       nextBtn.innerHTML = `<span class="spinner" aria-hidden="true"></span><span class="btn-label">${t("loading")}</span>`;
@@ -2250,7 +2351,7 @@ function renderButtons() {
   }
   
   if (submitBtn) { 
-    submitBtn.style.display = isLast ? "inline-flex" : "none";
+    submitBtn.style.display = isSubmitStep ? "inline-flex" : "none";
     if (isSubmittingForm) {
       submitBtn.disabled = true;
       submitBtn.innerHTML = `<span class="spinner" aria-hidden="true"></span><span class="btn-label">${t("loading")}</span>`;
@@ -2262,9 +2363,9 @@ function renderButtons() {
     // Desabilita o botão se houver checkboxes obrigatórios não marcados (termos)
     const termsStep = STEPS.find((s) => s.termsLink);
     const termsAccepted = !termsStep || termsStep.fields.every(f => f.type !== "checkbox" || !f.required || formData[f.id] === true);
-    submitBtn.disabled = isSubmittingForm || (isLast && (!termsAccepted || (!isDirectRegistration() && !paymentQuote)));
+    submitBtn.disabled = isSubmittingForm || (isSubmitStep && (!termsAccepted || (!isDirectRegistration() && !paymentQuote)));
 
-    const canSimulatePayment = isLast
+    const canSimulatePayment = isSubmitStep
       && !isDirectRegistration()
       && paymentSimulationEnabled
       && new URLSearchParams(window.location.search).has("debug");
@@ -2292,6 +2393,7 @@ function applyI18n() {
     const val = t(key);
     if (val) el.textContent = val;
   });
+  updateBrandDetailsToggleLabel();
 }
 
 function render() {
@@ -2304,7 +2406,7 @@ function render() {
 
 // ─── Validação ────────────────────────────────────────────────────────────────
 function validateCurrentStep() {
-  const step = STEPS[currentStep];
+  const step = getRegistrationSteps()[currentStep];
   if (step.isReview) return true;
   let valid = true;
   step.fields.forEach((f) => {
@@ -2522,7 +2624,7 @@ async function goNext() {
       fetchTurmasData();
     }
     render();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    scrollToWizardTop();
   }
 }
 
@@ -2531,7 +2633,7 @@ function goPrev() {
     clearStatus();
     currentStep--;
     render();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    scrollToWizardTop();
   }
 }
 
@@ -2562,17 +2664,9 @@ function showStatus(messageData, type = "", isPermanent = false) {
         <div class="status-text-wrapper">
           <h3 class="status-title">${messageData.title}</h3>
           <p class="status-description">${lineBreaksToHtml(messageData.message)}</p>
-          ${isPermanent ? `<button id="startNewRegistrationBtn" class="primary-btn status-restart-btn" style="margin-top: 1rem;"><span class="btn-label">${t("startNewRegistration")}</span><span class="btn-icon" aria-hidden="true">↻</span></button>` : ''}
         </div>
       </div>
     `;
-    if (isPermanent) {
-      setTimeout(() => {
-        document.getElementById("startNewRegistrationBtn")?.addEventListener("click", () => {
-          location.reload();
-        });
-      }, 100);
-    }
   } else {
     // Fallback para mensagens simples (strings de erro)
     el.textContent = typeof messageData === 'string' ? messageData : (messageData.message || t("genericError"));
@@ -2636,6 +2730,7 @@ function resetRegistrationFlow() {
   currentStep = 0;
   paymentReference = "";
   waitlistSubmitted = false;
+  directCompletionStatus = null;
   isSubmittingForm = false;
   isValidatingToken = false;
   turmasFromPartnerToken = null;
@@ -2994,7 +3089,16 @@ async function handleRegistrationSubmission(isWaitlist = false) {
     });
     if (!response.ok) throw new Error("Falha ao enviar inscrição");
     waitlistSubmitted = true;
-    showStatus(effectiveWaitlist ? i18n[currentLang].waitingListSuccess : i18n[currentLang].submitSuccess, "success", true);
+    if (isDirectRegistration() || effectiveWaitlist) {
+      directCompletionStatus = effectiveWaitlist ? "waitingListSuccess" : "submitSuccess";
+      clearStatus();
+      document.getElementById("statusMessageWrapper")?.style.setProperty("display", "none");
+      currentStep = getRegistrationSteps().length - 1;
+      render();
+      scrollToWizardTop();
+    } else {
+      showStatus(i18n[currentLang].submitSuccess, "success", true);
+    }
   } catch {
     showStatus(t("submitError"), "error");
   } finally {
@@ -3136,7 +3240,7 @@ function hydratePrefillFormData(rawData, requestedStep) {
     if (normalizedCountry) data.paisCobranca = normalizedCountry;
   }
 
-  if (data.tipoPessoa === "PJ" && data.estrangeiro === undefined && data.paisCobranca && data.paisCobranca !== "BR") {
+  if (supportsForeignerOption(data.tipoPessoa) && data.estrangeiro === undefined && data.paisCobranca && data.paisCobranca !== "BR") {
     data.estrangeiro = true;
   }
 
@@ -3160,7 +3264,8 @@ function hydratePrefillFormData(rawData, requestedStep) {
   }
 
   const steps = getRegistrationSteps();
-  const targetStep = Math.max(0, Math.min((Number(requestedStep) || 4) - 1, steps.length - 1));
+  const maxStepIndex = isDirectRegistration() ? Math.max(0, steps.length - 2) : steps.length - 1;
+  const targetStep = Math.max(0, Math.min((Number(requestedStep) || 4) - 1, maxStepIndex));
 
   if (formData.tipoPessoa === "PJ" && targetStep >= 3 && !formData.vagasDesejadas) {
     formData.vagasDesejadas = "1";
@@ -3236,12 +3341,15 @@ async function init() {
   // Navegação
   document.getElementById("nextBtn")?.addEventListener("click", goNext);
   document.getElementById("prevBtn")?.addEventListener("click", goPrev);
+  document.getElementById("brandDetailsToggle")?.addEventListener("click", () => {
+    document.querySelector(".brand-card")?.classList.toggle("is-expanded");
+    updateBrandDetailsToggleLabel();
+  });
 
   // Submit
   document.getElementById("leadForm")?.addEventListener("submit", (e) => {
     e.preventDefault();
-    const isLast = currentStep === getRegistrationSteps().length - 1;
-    if (isLast) {
+    if (isCurrentStepSubmitStep()) {
       handleSubmit();
     } else {
       goNext();

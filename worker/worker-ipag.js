@@ -46,7 +46,7 @@ function defaultExpiresAt(days) {
 
 function getBillingAddress(body) {
   const isForeigner = Boolean(
-    body.tipoPessoa === "PJ"
+    ["PF", "PJ"].includes(body.tipoPessoa)
     && (body.estrangeiro || body.registrationPayload?.estrangeiro || (body.paisCobranca && body.paisCobranca !== "BR"))
   );
   const state = String(body.estadoCobranca || "").trim().toUpperCase().replace(/[^A-Z]/g, "").slice(0, 2);
@@ -159,7 +159,7 @@ export async function handlePaymentLinkRequest(request, env, ctx) {
     const taxReceipt = String(body.cpfCnpj ?? body.cpf ?? body.tax_receipt ?? "").trim();
     // shortcut: curso fixo TREIN-0001, substituir pelo curso da turma quando houver esse vínculo.
     const isForeigner = Boolean(
-      body.tipoPessoa === "PJ"
+      ["PF", "PJ"].includes(body.tipoPessoa)
       && (body.estrangeiro || body.registrationPayload?.estrangeiro || (body.paisCobranca && body.paisCobranca !== "BR"))
     );
     const simulationOptions = {

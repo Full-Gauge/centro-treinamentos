@@ -18,39 +18,45 @@
         <img src="/assets/logo.svg" alt="Full Gauge Controls" class="brand-logo">
         <p class="eyebrow" data-i18n="brandEyebrow">Plataforma de inscrições de treinamento</p>
         <h1 data-i18n="brandTitle">Bem-vindo! Vamos começar seu cadastro.</h1>
-        <p class="brand-copy" data-i18n="brandCopy">Desde 1985, a Full Gauge desenvolve soluções para automação em refrigeração, aquecimento e climatização com padrão internacional de qualidade. Preencha seu cadastro para receber atendimento de uma equipe especializada e conectar sua operação a uma empresa presente em 62 países.</p>
-        <p class="brand-copy" data-i18n="brandCopy2"></p>
-        <b><p class="brand-copy" data-i18n="brandTitleCopy"></p></b>
-        <div class="feature-list" aria-label="Diferenciais">
-          <div class="feature-item">
-            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 5h18v14H3zM7 9h6M7 12h4M15.8 14.2l1.6 1.6L20.5 12.7"></path>
-            </svg>
-            <span data-i18n="featureOne">Software Sitrad (básico ao avançado)</span>
-          </div>
-          <div class="feature-item">
-            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 7h16v10H4zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM12 2v3M12 19v3M4 12H2m20 0h-2"></path>
-            </svg>
-            <span data-i18n="featureTwo">Controladores e soluções Full Gauge Controls</span>
-          </div>
-          <div class="feature-item">
-            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 12h4m8 0h4M8 9v6m8-6v6M8 12a3 3 0 1 0-6 0 3 3 0 0 0 6 0Zm14 0a3 3 0 1 0-6 0 3 3 0 0 0 6 0Z"></path>
-            </svg>
-            <span data-i18n="featureThree">Linha VX e válvulas de expansão eletrônica</span>
-          </div>
-          <div class="feature-item">
-            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 4a6 6 0 0 0-6 6v6a6 6 0 1 0 12 0v-6a6 6 0 0 0-6-6Zm0 6v5m0-3h3"></path>
-            </svg>
-            <span data-i18n="featureFour">Instrumentos para refrigeração comercial e industrial</span>
-          </div>
-          <div class="feature-item">
-            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M14 5l5 5m-9-1 5 5M4 20l6-2 8-8-4-4-8 8-2 6z"></path>
-            </svg>
-            <span data-i18n="featureFive">Aplicações práticas e configuração de equipamentos</span>
+        <button id="brandDetailsToggle" type="button" class="brand-details-toggle" aria-expanded="false" aria-controls="brandDetailsContent">
+          <span data-i18n="brandDetailsShow">Ver detalhes do treinamento</span>
+          <svg class="brand-details-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+        </button>
+        <div id="brandDetailsContent" class="brand-details-content">
+          <p class="brand-copy" data-i18n="brandCopy">Desde 1985, a Full Gauge desenvolve soluções para automação em refrigeração, aquecimento e climatização com padrão internacional de qualidade. Preencha seu cadastro para receber atendimento de uma equipe especializada e conectar sua operação a uma empresa presente em 62 países.</p>
+          <p class="brand-copy" data-i18n="brandCopy2"></p>
+          <b><p class="brand-copy" data-i18n="brandTitleCopy"></p></b>
+          <div class="feature-list" aria-label="Diferenciais">
+            <div class="feature-item">
+              <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 5h18v14H3zM7 9h6M7 12h4M15.8 14.2l1.6 1.6L20.5 12.7"></path>
+              </svg>
+              <span data-i18n="featureOne">Software Sitrad (básico ao avançado)</span>
+            </div>
+            <div class="feature-item">
+              <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 7h16v10H4zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM12 2v3M12 19v3M4 12H2m20 0h-2"></path>
+              </svg>
+              <span data-i18n="featureTwo">Controladores e soluções Full Gauge Controls</span>
+            </div>
+            <div class="feature-item">
+              <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 12h4m8 0h4M8 9v6m8-6v6M8 12a3 3 0 1 0-6 0 3 3 0 0 0 6 0Zm14 0a3 3 0 1 0-6 0 3 3 0 0 0 6 0Z"></path>
+              </svg>
+              <span data-i18n="featureThree">Linha VX e válvulas de expansão eletrônica</span>
+            </div>
+            <div class="feature-item">
+              <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 4a6 6 0 0 0-6 6v6a6 6 0 1 0 12 0v-6a6 6 0 0 0-6-6Zm0 6v5m0-3h3"></path>
+              </svg>
+              <span data-i18n="featureFour">Instrumentos para refrigeração comercial e industrial</span>
+            </div>
+            <div class="feature-item">
+              <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 5l5 5m-9-1 5 5M4 20l6-2 8-8-4-4-8 8-2 6z"></path>
+              </svg>
+              <span data-i18n="featureFive">Aplicações práticas e configuração de equipamentos</span>
+            </div>
           </div>
         </div>
       </div>

@@ -131,7 +131,7 @@ test("iPag usa cenarioAplicavel/cenarioSelecionado do Power Automate para PJ de 
   assert.equal(accepted.status, 200);
   assert.equal((await accepted.json()).amount, "947.83");
 
-  // COMEX
+  // COMEX (PJ)
   scenarioMode = "COMEX";
   const comexBody = {
     tipoPessoa: "PJ", name: "Resp", businessName: "Foreign Corp", cpfCnpj: "US123456",
@@ -144,4 +144,17 @@ test("iPag usa cenarioAplicavel/cenarioSelecionado do Power Automate para PJ de 
   }), env);
   assert.equal(comexAccepted.status, 200);
   assert.equal((await comexAccepted.json()).amount, "2000.00");
+
+  // COMEX (PF estrangeiro)
+  const comexPfBody = {
+    tipoPessoa: "PF", name: "John Foreigner", cpfCnpj: "US987654",
+    email: "john.foreigner@example.com", phone: "+13055550199",
+    cidadeCobranca: "Miami", paisCobranca: "US", estrangeiro: true,
+    turnstileToken: "test"
+  };
+  const comexPfAccepted = await handlePaymentLinkRequest(new Request("https://app.test/api/payment-link", {
+    method: "POST", body: JSON.stringify({ ...comexPfBody, expectedAmount: 1000 })
+  }), env);
+  assert.equal(comexPfAccepted.status, 200);
+  assert.equal((await comexPfAccepted.json()).amount, "1000.00");
 });

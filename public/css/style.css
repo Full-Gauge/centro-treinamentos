@@ -1350,12 +1350,15 @@ body[data-theme="dark"] .status-message.error {
 
 .phone-ddi-row {
   display: grid;
-  grid-template-columns: minmax(105px, 128px) 1fr;
+  grid-template-columns: minmax(84px, 104px) minmax(0, 1fr);
   gap: 0.45rem;
   align-items: stretch;
+  width: 100%;
+  min-width: 0;
 }
 
-.phone-ddi-select {
+.phone-ddi-select,
+.phone-ddi-row input {
   width: 100%;
   min-width: 0;
 }
@@ -1637,17 +1640,98 @@ body[data-theme="dark"] .waiting-list-note {
   }
 }
 
+.brand-details-toggle {
+  display: none;
+}
+
+.brand-details-content {
+  display: block;
+}
+
+.app-shell,
+.brand-panel,
+.wizard-panel,
+#wizardContent,
+#leadForm,
+.payment-step-summary {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.terms-link-btn--visited::after {
+  content: "✓";
+}
+
 @media (max-width: 1080px) {
   .app-shell {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .brand-panel {
-    padding: 1rem;
+    padding: 0.75rem 0.9rem;
+  }
+
+  .brand-card {
+    padding: 1.1rem 1.15rem;
+  }
+
+  .brand-logo {
+    height: 36px;
+    margin-bottom: 0.55rem;
+  }
+
+  .brand-card h1 {
+    font-size: 1.35rem;
+    margin-bottom: 0.55rem;
+  }
+
+  .brand-details-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 42px;
+    padding: 0.55rem 0.85rem;
+    margin-top: 0.25rem;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.32);
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    font: inherit;
+    font-size: 0.86rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .brand-details-chevron {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform 0.2s ease;
+  }
+
+  .brand-card.is-expanded .brand-details-chevron {
+    transform: rotate(180deg);
+  }
+
+  .brand-details-content {
+    display: none;
+    margin-top: 0.85rem;
+  }
+
+  .brand-card.is-expanded .brand-details-content {
+    display: block;
   }
 
   .stepper {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .lang-btn span {
@@ -1657,14 +1741,19 @@ body[data-theme="dark"] .waiting-list-note {
 
 @media (max-width: 1280px) {
   .stepper {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 720px) {
+  .bg-orb {
+    display: none;
+  }
+
   .app-shell {
     width: min(96vw, 1100px);
-    margin: 1rem auto 1.2rem;
+    margin: 0.65rem auto 1.2rem;
+    gap: 0.75rem;
   }
 
   .wizard-panel {
@@ -1672,17 +1761,41 @@ body[data-theme="dark"] .waiting-list-note {
   }
 
   .wizard-toolbar {
-    align-items: stretch;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
   }
 
-  .toolbar-left,
+  .toolbar-left {
+    width: auto;
+    flex: 1 1 auto;
+  }
+
   .control-group {
-    width: 100%;
-    justify-content: flex-start;
+    width: auto;
+    flex: 0 1 auto;
+    justify-content: flex-end;
+    gap: 0.45rem;
   }
 
   .toolbar-left .ghost-btn,
   .control-group .ghost-btn {
+    min-height: 42px;
+    padding: 0.5rem 0.75rem;
+    justify-content: center;
+  }
+
+  .language-switch {
+    gap: 0.25rem;
+    padding: 0.2rem;
+  }
+
+  .lang-btn {
+    min-width: 44px;
+    min-height: 40px;
+    padding: 0.35rem 0.5rem;
     justify-content: center;
   }
 
@@ -1691,19 +1804,25 @@ body[data-theme="dark"] .waiting-list-note {
   }
 
   .progress-card {
-    padding: 0.8rem 0.85rem;
+    padding: 0.75rem 0.85rem;
   }
 
   .progress-head strong {
     font-size: 1.15rem;
   }
 
+  input,
+  select,
+  textarea {
+    font-size: 1rem;
+  }
+
   .form-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .turma-select-row {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .turma-select-row select {
@@ -1711,16 +1830,108 @@ body[data-theme="dark"] .waiting-list-note {
   }
 
   .stepper {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.35rem;
+    margin-bottom: 0.9rem;
+  }
+
+  .step-item {
+    padding: 0.45rem 0.2rem;
+    min-height: 42px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .step-item .step-prefix {
+    display: none;
+  }
+
+  .step-item .step-label {
+    font-size: 0.85rem;
+    font-weight: 700;
+  }
+
+  .step-item strong {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .terms-link-btn {
+    width: 100%;
+    min-height: 48px;
+    padding: 0.72rem 0.95rem;
+    border: 1.5px solid color-mix(in srgb, var(--fg-green-500) 45%, var(--line-200));
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--fg-green-100) 55%, var(--panel));
+    text-decoration: none;
+    justify-content: space-between;
+  }
+
+  .terms-link-btn span {
+    flex: 1;
+    text-align: left;
+  }
+
+  .payment-step-summary {
+    padding: 0.85rem 0.9rem;
+  }
+
+  .payment-step-summary-grid {
+    gap: 0.55rem;
+  }
+
+  .payment-step-summary-grid > div {
+    padding: 0.6rem 0.65rem;
+  }
+
+  .payment-tax-table {
+    font-size: 0.76rem;
+  }
+
+  .payment-tax-table th,
+  .payment-tax-table td {
+    padding: 0.42rem 0.45rem;
+  }
+
+  .payment-tax-table th:first-child {
+    white-space: normal;
+    word-break: break-word;
+  }
+
+  .turnstile-payment-wrap {
+    justify-content: center;
+    overflow-x: auto;
+  }
+
+  .payment-awaiting-link,
+  .status-restart-btn {
+    width: 100%;
+    min-height: 48px;
+    justify-content: center;
   }
 
   .form-actions {
     flex-wrap: wrap;
   }
 
+  .form-actions.is-first-step #prevBtn {
+    display: none;
+  }
+
   .form-actions .primary-btn,
   .form-actions .ghost-btn {
     flex: 1;
+    min-height: 46px;
     justify-content: center;
   }
 }
